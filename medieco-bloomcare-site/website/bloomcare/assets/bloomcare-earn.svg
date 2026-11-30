@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 370">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#fff8f2" />
+      <stop offset="1" stop-color="#f0d2d1" />
+    </linearGradient>
+    <linearGradient id="gift" x2="0.8" y2="1">
+      <stop stop-color="#f9d7cf" />
+      <stop offset="1" stop-color="#cc7c83" />
+    </linearGradient>
+    <filter id="sh">
+      <feDropShadow dx="0" dy="8" flood-color="#8d5258" flood-opacity=".16" stdDeviation="9" />
+    </filter>
+  </defs>
+  <rect fill="url(#bg)" height="370" rx="22" width="640" />
+  <circle cx="310" cy="175" fill="#f5e1d9" r="148" />
+  <path d="M0 315Q165 252 330 312T640 300V370H0" fill="#f8e8e4" />
+  <g fill="none" opacity=".8" stroke="#b5b591" stroke-width="3">
+    <path d="M54 300Q66 230 34 168M583 300Q562 236 606 176" />
+    <path d="M52 256Q15 251 22 220Q56 228 52 256M48 220Q81 201 75 182Q49 188 48 220M582 257Q622 250 619 223Q588 228 582 257M588 219Q557 199 567 182Q590 190 588 219" fill="#aeb68e" />
+  </g>
+  <g filter="url(#sh)">
+    <g>
+      <path d="M98 306Q99 228 145 210H207Q251 234 248 306Z" fill="#c98191" />
+      <path d="M115 159Q104 91 171 89Q234 92 225 167L239 222Q195 245 129 222Z" fill="#a86473" />
+      <ellipse cx="173" cy="157" fill="#dca78b" rx="36" ry="47" />
+      <path d="M138 132Q155 95 197 113Q217 126 210 160Q200 138 187 126Q166 144 138 145Z" fill="#b87381" />
+      <path d="M158 161q5 5 10 0m19 0q5 5 10 0m-23 15q9 7 16-1" fill="none" stroke="#6c3d39" stroke-linecap="round" stroke-width="2.5" />
+      <path d="M129 217Q179 240 215 217L220 257Q174 270 126 245Z" fill="#e6a9af" />
+    </g>
+    <g>
+      <path d="M394 306Q392 227 448 209H503Q551 230 553 306Z" fill="#d5b18e" />
+      <path d="M436 215Q408 179 418 131Q433 88 482 98Q527 106 530 151L543 227Q497 238 436 215Z" fill="#4d3534" />
+      <ellipse cx="477" cy="160" fill="#efbc9d" rx="37" ry="47" />
+      <path d="M439 143Q437 108 475 106Q512 107 520 149Q489 141 476 119Q463 141 439 143Z" fill="#4d3534" />
+      <path d="M461 160q5 5 10 0m19 0q5 5 10 0m-23 16q9 7 16-1" fill="none" stroke="#73433e" stroke-linecap="round" stroke-width="2.5" />
+    </g>
+    <g>
+      <path d="M226 312Q228 235 280 211H348Q393 237 396 312Z" fill="#f2c4bc" />
+      <path d="M263 224Q233 189 248 132Q257 87 315 84Q370 89 377 139L384 222Q340 246 263 224Z" fill="#513b38" />
+      <ellipse cx="314" cy="157" fill="#b97e61" rx="40" ry="51" />
+      <path d="M275 142Q270 103 308 97Q345 94 358 145Q330 137 315 114Q299 137 275 142Z" fill="#513b38" />
+      <path d="M295 160q5 5 10 0m19 0q5 5 10 0m-23 19q9 7 16-1" fill="none" stroke="#573530" stroke-linecap="round" stroke-width="2.6" />
+    </g>
+    <path d="M155 265Q195 288 253 270M486 265Q447 287 387 270" fill="none" stroke="#dba68c" stroke-linecap="round" stroke-width="19" />
+    <g transform="translate(247 239)">
+      <rect fill="url(#gift)" height="80" rx="8" width="145" />
+      <path d="M0 20H145" stroke="#b96773" stroke-width="2" />
+      <path d="M72 0V80" stroke="#fff1e8" stroke-width="15" />
+      <path d="M72 9C24-26 28 31 72 9C118-26 119 31 72 9Z" fill="#fff1e8" />
+      <text fill="#87384d" font-family="Georgia,serif" font-size="18" font-weight="bold" text-anchor="middle" x="72" y="55">bloomcare</text>
+    </g>
+    <g transform="translate(510 204) rotate(10)">
+      <rect fill="#fff8f2" height="73" rx="8" stroke="#ae707b" stroke-width="3" width="43" />
+      <path d="M12 35c-5-8 6-14 10-6 6-8 16 0 10 7L22 47Z" fill="#c66c83" />
+      <path d="M16 7h12" stroke="#ae707b" stroke-linecap="round" stroke-width="2" />
+    </g>
+  </g>
+  <g fill="#d88c9a">
+    <path d="M302 43c-13-20-35 1-14 17l14 11 14-11c21-16-1-37-14-17Z" />
+    <path d="M415 60c-7-11-19 1-8 10l8 6 8-6c11-9-1-21-8-10Z" />
+  </g>
+  <g fill="none" stroke="#c899a1" stroke-dasharray="3 6" stroke-linecap="round" stroke-width="2">
+    <path d="M182 72Q242 34 282 66M340 64Q394 33 459 73" />
+  </g>
+</svg>

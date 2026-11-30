@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Jejak tempahan · BloomCare</title>
+  <link rel="stylesheet" href="../checkout.css">
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js"></script>
+  <script type="module" src="../tracker-demo.js"></script>
+  <link rel="stylesheet" href="../cursor.css">
+  <script src="../cursor.js" defer></script>
+</head>
+<body>
+  <div class="topbar"><div class="wrap">BLOOMCARE × EKOSISTEM WARISAN NEGARA</div></div>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brands" href="../" aria-label="Laman utama BloomCare">
+        <img src="../assets/ewn-mark.webp" alt="Ekosistem Warisan Negara" width="43" height="43">
+        <span class="bloom">bloomcare<small>PERIOD CARE</small></span>
+      </a>
+      <div class="nav-links"><div class="language-switch" role="group" aria-label="Bahasa"><button type="button" data-lang="ms" aria-pressed="true" aria-label="Bahasa Melayu">BM</button><button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button></div>
+        <a class="textlink" href="../#pelan">Lihat semua pelan</a>
+        <button class="textlink" id="tracking-sign-out" type="button" hidden>Log keluar</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap tracker">
+    <div class="heading"><h1>Jejak tempahan</h1></div>
+    <p class="demo-note">Pratonton. Status dan nombor penjejakan adalah contoh.</p>
+    <section class="panel tracking-panel" id="tracking-order" aria-labelledby="tracking-title" hidden>
+      <div class="tracking-header">
+        <div>
+          <h2 id="tracking-title"></h2>
+          <p id="tracking-ref"></p>
+        </div>
+        <p class="tracking-current" id="tracking-current" role="status"></p>
+      </div>
+      <ol class="timeline" id="tracking-steps" aria-label="Kemajuan tempahan"></ol>
+      <template id="shipping-note">
+        <div class="shipping-note">
+          <h3>Butiran penghantaran</h3>
+          <p>Semak butiran penghantaran daripada profil EWN anda sebelum bayaran. Pasukan BloomCare akan menghubungi anda mengenai saiz dan pilihan kandungan kotak.</p>
+          <p>Untuk pelan tajaan, pasukan program akan menguruskan agihan kepada penerima yang layak.</p>
+        </div>
+      </template>
+      <div class="tracking-number" id="tracking-number" hidden>
+        <h3>Nombor penjejakan contoh</h3>
+        <p id="courier-reference"></p>
+      </div>
+      <details class="tracking-preview">
+        <summary>Kawalan pratonton</summary>
+        <p>Simulasikan kemas kini daripada pasukan BloomCare.</p>
+        <button class="btn primary" id="tracking-advance" type="button"></button>
+        <p class="message" id="tracking-error" role="alert" hidden>Status contoh tidak dapat disimpan dalam pelayar ini.</p>
+      </details>
+    </section>
+    <section class="panel" aria-labelledby="tracking-empty-heading" id="tracking-empty" hidden>
+      <h2 id="tracking-empty-heading">Tiada tempahan contoh</h2>
+      <p id="tracking-empty-message">Pilih pelan dan selesaikan bayaran contoh untuk menjejak tempahan.</p>
+      <div class="actions"><a class="btn primary" id="tracking-empty-link" href="../#pelan">Lihat semua pelan</a></div>
+    </section>
+    <details class="tracking-orders" id="tracking-orders" hidden>
+      <summary>Tempahan contoh lain</summary>
+      <ul id="tracking-orders-list"></ul>
+    </details>
+    <noscript><p>Hidupkan JavaScript untuk melihat status tempahan.</p></noscript>
+  </main>
+  <footer><div class="wrap checkout-footer">BloomCare × Ekosistem Warisan Negara <a href="../terms/">Terma dan Syarat</a> <a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a></div></footer>
+</body>
+</html>

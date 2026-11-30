@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Bayaran tempahan · BloomCare</title>
+  <link rel="stylesheet" href="../checkout.css">
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js"></script>
+  <link rel="stylesheet" href="../pricing.css">
+  <script type="module" src="../checkout-demo.js"></script>
+  <link rel="stylesheet" href="../cursor.css">
+  <script src="../cursor.js" defer></script>
+</head>
+<body data-stage="payment">
+  <div class="topbar"><div class="wrap">BLOOMCARE × EKOSISTEM WARISAN NEGARA</div></div>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brands" href="../" aria-label="Laman utama BloomCare">
+        <img src="../assets/ewn-mark.webp" alt="Ekosistem Warisan Negara" width="43" height="43">
+        <span class="bloom">bloomcare<small>PERIOD CARE</small></span>
+      </a>
+      <div class="nav-links"><div class="language-switch" role="group" aria-label="Bahasa"><button type="button" data-lang="ms" aria-pressed="true" aria-label="Bahasa Melayu">BM</button><button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button></div>
+        <a class="textlink" href="../#pelan">Lihat semua pelan</a>
+        <button class="textlink" id="sign-out" type="button" hidden>Log keluar</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <nav aria-label="Langkah tempahan"><ol class="steps"><li>Troli</li><li aria-current="step">Bayaran</li></ol></nav>
+    <div class="heading">
+      <h1 tabindex="-1">Bayaran CHIP</h1>
+      <p>Semak jumlah bayaran sebelum mencuba bayaran CHIP.</p>
+    </div>
+    <p class="demo-note">Pratonton dengan akaun EWN contoh dan bayaran simulasi.</p>
+    <div class="checkout-grid">
+      <aside class="summary" id="order-summary" aria-labelledby="summary-heading" hidden>
+        <h2 id="summary-heading">Ringkasan tempahan</h2>
+        <div class="summary-body">
+          <p class="plan-name" id="plan-name"></p>
+          <p id="plan-description"></p>
+          <dl>
+            <div class="due"><dt>Jumlah bayaran</dt><dd class="price-figure" id="plan-price"></dd></div>
+            <div><dt>Tuntutan berpotensi</dt><dd class="price-figure" id="plan-claim"></dd></div>
+            <div><dt>Anggaran kos selepas tuntutan diluluskan</dt><dd class="price-figure" id="plan-net"></dd></div>
+          </dl>
+          <p class="summary-note">Jumlah tuntutan tertakluk pada kelulusan.</p>
+        </div>
+      </aside>
+      <section class="panel" id="stage" aria-live="polite" aria-labelledby="stage-heading"></section>
+    </div>
+    <noscript><p>Hidupkan JavaScript untuk mencuba pratonton tempahan.</p></noscript>
+  </main>
+  <dialog class="checkout-dialog" id="payment-result" aria-labelledby="result-title" aria-describedby="result-description">
+    <h2 id="result-title"></h2>
+    <p id="result-description"></p>
+    <div class="actions">
+      <a class="btn primary" id="result-tracking" href="../order-status/" hidden>Jejak Tempahan</a>
+      <form method="dialog"><button class="btn primary" id="retry-payment" hidden>Cuba Lagi</button></form>
+      <form method="dialog"><button class="textlink">Tutup</button></form>
+    </div>
+  </dialog>
+  <footer><div class="wrap checkout-footer">BloomCare × Ekosistem Warisan Negara <a href="../terms/">Terma dan Syarat</a> <a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a></div></footer>
+</body>
+</html>
