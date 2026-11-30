@@ -109,7 +109,7 @@ export default {
   "Andaian: bayaran enam bulanan bagi setiap kohort, tiada penjualan semula, pembaharuan, fi, cukai atau bayaran tertunggak dimodelkan. Jadual sebenar tertakluk kepada terma dan pengesahan program.": "Assumptions: payouts every six months per cohort. Resales, renewals, fees, taxes and overdue payments are not modelled. Actual schedules are subject to programme terms and verification.",
   "CARA GANJARAN DIKIRA": "HOW REWARDS ARE CALCULATED",
   "Satu pembelian. Tiga peringkat.": "One purchase. Three levels.",
-  "Cadangan dana maksimum RM280 bagi setiap pakej tahunan yang layak. Kadar ganjaran mengikut peringkat rujukan ditunjukkan di bawah.": "Proposed fund of up to RM280 per eligible annual package. Reward rates for each referral level are shown below.",
+  "Cadangan dana maksimum RM240 bagi setiap pakej tahunan yang layak. Kadar ganjaran mengikut peringkat rujukan ditunjukkan di bawah.": "Proposed fund of up to RM240 per eligible annual package. Reward rates for each referral level are shown below.",
   "PERINGKAT 01 · LANGSUNG": "LEVEL 01 · DIRECT",
   "Pelanggan yang anda rujuk": "Customers you refer",
   "Apabila kenalan membeli pakej yang layak.": "When someone you know buys an eligible package.",
