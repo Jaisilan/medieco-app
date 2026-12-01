@@ -241,3 +241,43 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
 .payment-method:has(input:disabled) { cursor: default; background: #f8f6f7; }
 .payment-method input { flex: none; margin: 0; width: 18px; height: 18px; accent-color: #b7484c; }
 .payment-method small { display: block; margin-top: 2px; color: #536379; line-height: 1.4; }
+
+.summary-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.summary-product img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--cream);
+}
+.checkout-alert {
+  margin-block: 0 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #6e4640;
+  background: #f8ebe6;
+}
+#delivery-form { margin-top: 16px; }
+#delivery-form input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin: 5px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #cfc7c3;
+  border-radius: 8px;
+  font: inherit;
+  background: #fdfbf9;
+  color: var(--navy);
+}
+#delivery-form .account-email { margin-bottom: 14px; overflow-wrap: anywhere; }
+#delivery-form .terms-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 18px;
+}
+.terms-choice input { accent-color: var(--rose); }

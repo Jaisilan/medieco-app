@@ -1,0 +1,269 @@
+import { createChipClient, paidChipStatuses } from '../../../server/bloomcare/chip.mjs';
+import { plans } from '../../../website/bloomcare/catalog.js';
+import { createEwn } from './ewn.ts';
+import { createStore } from './store.ts';
+
+const env = (name: string) => Deno.env.get(name) ?? '';
+const mode = env('BLOOMCARE_CHECKOUT_MODE');
+const siteOrigin = env('BLOOMCARE_SITE_ORIGIN');
+const storeUrl = env('SUPABASE_URL');
+const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
+const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
+const chipKey = env(mode === 'live' ? 'CHIP_LIVE_API_KEY' : 'CHIP_TEST_API_KEY');
+const chipBrand = env(mode === 'live' ? 'CHIP_LIVE_BRAND_ID' : 'CHIP_TEST_BRAND_ID');
+const identity = {
+  issuer: env('BLOOMCARE_EWN_ISSUER'),
+  clientId: env('BLOOMCARE_EWN_CLIENT_ID'),
+  clientSecret: env('BLOOMCARE_EWN_CLIENT_SECRET'),
+  eligibilityClaim: env('BLOOMCARE_EWN_ELIGIBILITY_CLAIM'),
+  eligibilityValue: env('BLOOMCARE_EWN_ELIGIBILITY_VALUE'),
+  cookieKey: env('BLOOMCARE_SESSION_KEY'),
+  siteOrigin,
+};
+
+const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
+const json = (data: unknown, status = 200, extra: HeadersInit = {}) => Response.json(data, { status, headers: { ...headers, ...extra } });
+const fail = (code: string, status: number) => json({ error: code }, status);
+const redirect = (location: string | URL, cookie?: string) =>
+  new Response(null, { status: 303, headers: { ...headers, Location: String(location), ...(cookie && { 'Set-Cookie': cookie }) } });
+
+function planId(value: unknown): value is keyof typeof plans {
+  return typeof value === 'string' && Object.hasOwn(plans, value);
+}
+
+function field(value: unknown, max: number) {
+  return typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
+}
+
+function configPresent() {
+  try {
+    const origin = new URL(siteOrigin);
+    return origin.protocol === 'https:' && origin.origin === siteOrigin
+      && ['live', 'test'].includes(mode) && Boolean(chipKey) && uuid.test(chipBrand)
+      && Boolean(storeUrl && serviceKey && Object.values(identity).every(Boolean));
+  } catch {
+    return false;
+  }
+}
+
+let services: ReturnType<typeof createServices> | undefined;
+
+function createServices() {
+  const store = createStore(storeUrl, serviceKey, mode);
+  const chip = createChipClient({
+    apiKey: chipKey,
+    brandId: chipBrand,
+    testMode: mode === 'test',
+    successCallback: new URL('/functions/v1/bloomcare-commerce/chip-callback', storeUrl).href,
+  });
+  const ewn = createEwn(identity);
+  return { store, chip, ewn };
+}
+
+type Store = ReturnType<typeof createStore>;
+type Order = NonNullable<Awaited<ReturnType<Store['get']>>>;
+type Chip = ReturnType<typeof createChipClient>;
+type Purchase = Awaited<ReturnType<Chip['getPurchase']>>;
+let verificationKey: Promise<CryptoKey> | undefined;
+
+async function validSignature(chip: Chip, raw: ArrayBuffer, signature: string) {
+  if (!/^[A-Za-z0-9+/=]{128,1024}$/.test(signature)) return false;
+  verificationKey ??= chip.getPublicKey().then(pem => {
+    const base64 = pem.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g, '');
+    const key = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+    return crypto.subtle.importKey('spki', key, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  }).catch(error => {
+    verificationKey = undefined;
+    throw error;
+  });
+  const bytes = Uint8Array.from(atob(signature), char => char.charCodeAt(0));
+  return crypto.subtle.verify('RSASSA-PKCS1-v1_5', await verificationKey, bytes, raw);
+}
+
+function chipOrder(order: Order) {
+  return { reference: order.id, amount: order.amount_sen, productName: `BloomCare · ${order.plan_name}` };
+}
+
+function describe(order: Order, state = order.payment_state, checkoutUrl?: string) {
+  return {
+    id: order.id,
+    plan: order.plan,
+    name: order.plan_name,
+    amount: order.amount_sen / 100,
+    quantity: order.quantity,
+    state,
+    ...(checkoutUrl && { checkoutUrl }),
+    ...(order.paid_at && { paidAt: order.paid_at }),
+  };
+}
+
+async function reconcile(store: Store, order: Order, purchase: Purchase) {
+  if (paidChipStatuses.has(purchase.status)) {
+    await store.confirm(order.id, purchase.purchaseId, purchase.paymentMethod);
+    return describe(order, 'paid');
+  }
+  if (['cancelled', 'expired'].includes(purchase.status)) {
+    await store.update(order.id, { payment_state: 'eq.open', chip_purchase_id: `eq.${purchase.purchaseId}` }, { payment_state: 'closed' });
+    return describe(order, 'closed');
+  }
+  const state = ['error', 'blocked'].includes(purchase.status) ? 'failed' :
+    purchase.status.startsWith('pending_') || ['hold', 'preauthorized'].includes(purchase.status) ? 'pending' : 'open';
+  return describe(order, state, ['open', 'failed'].includes(state) ? order.checkout_url ?? undefined : undefined);
+}
+
+async function status(store: Store, chip: Chip, order: Order) {
+  if (order.payment_state !== 'open' || !order.chip_purchase_id) return describe(order);
+  const purchase = await chip.getPurchase({ ...chipOrder(order), purchaseId: order.chip_purchase_id });
+  return reconcile(store, order, purchase);
+}
+
+async function receiveCallback(request: Request, store: Store, chip: Chip) {
+  const signature = request.headers.get('x-signature');
+  if (!signature) return fail('invalid_signature', 401);
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength > 262144 || !await validSignature(chip, raw, signature)) return fail('invalid_signature', 401);
+  const event = JSON.parse(new TextDecoder().decode(raw));
+  if (!uuid.test(event.reference ?? '') || !uuid.test(event.id ?? '')) return fail('invalid_purchase', 400);
+  const order = await store.get(event.reference);
+  if (!order) return fail('order_missing', 404);
+  if (order.chip_purchase_id && order.chip_purchase_id !== event.id) return fail('purchase_mismatch', 409);
+  if (order.payment_state === 'paid') return json({ ok: true });
+  const purchase = await chip.getPurchase({ ...chipOrder(order), purchaseId: event.id });
+  if (!paidChipStatuses.has(purchase.status)) return fail('payment_not_confirmed', 409);
+  await reconcile(store, order, purchase);
+  return json({ ok: true });
+}
+
+function returnAfterLogin(url: URL) {
+  const destination = url.searchParams.get('next');
+  const plan = url.searchParams.get('plan');
+  const order = url.searchParams.get('order');
+  if (destination === 'order-status') return `/bloomcare/order-status/${order && uuid.test(order) ? `?order=${order}` : ''}`;
+  if (destination === 'payment' && order && uuid.test(order)) return `/bloomcare/payment/?order=${order}`;
+  if (planId(plan)) return `/bloomcare/cart/?plan=${plan}`;
+  return '/bloomcare/#pelan';
+}
+
+Deno.serve(async request => {
+  const url = new URL(request.url);
+  const route = url.pathname.split('/').filter(Boolean).at(-1);
+  if (!configPresent()) return fail('checkout_unavailable', 503);
+  if (request.method === 'POST' && route !== 'chip-callback' && request.headers.get('origin') !== siteOrigin) {
+    return fail('origin_not_allowed', 403);
+  }
+
+  try {
+    const { store, chip, ewn } = services ??= createServices();
+    if (route === 'chip-callback' && request.method === 'POST') return await receiveCallback(request, store, chip);
+    if (route === 'login' && request.method === 'GET') {
+      const start = await ewn.begin(returnAfterLogin(url));
+      return redirect(start.url, start.cookie);
+    }
+    if (route === 'callback' && request.method === 'GET') {
+      try {
+        const login = await ewn.finish(request, url.search);
+        const to = login.denied ? '/bloomcare/?signin=ineligible#pelan' : login.destination;
+        return redirect(new URL(to, siteOrigin), login.cookie);
+      } catch {
+        return redirect(new URL('/bloomcare/?signin=failed#pelan', siteOrigin));
+      }
+    }
+    if (route === 'logout' && request.method === 'POST') {
+      return json({ ok: true }, 200, { 'Set-Cookie': ewn.clearSession() });
+    }
+
+    const member = await ewn.readSession(request);
+    if (!member) return fail('sign_in_required', 401);
+    if (route === 'session' && request.method === 'GET') {
+      const { name, email, phone, address } = member;
+      return json({ name, email, phone, address });
+    }
+    if (route === 'orders' && request.method === 'GET') {
+      const list = await store.list(member.id);
+      return json({ orders: list.map(order => describe(order)) });
+    }
+    if (route === 'cart' && request.method === 'POST') {
+      const body = await request.json();
+      const { id, plan } = body;
+      const name = field(body.name, 120);
+      const phone = field(body.phone, 32);
+      const address = field(body.address, 480);
+      if (typeof id !== 'string' || !uuid.test(id) || !planId(plan) || !name
+          || !/^\+?[\d ().-]{7,32}$/.test(phone) || phone.replace(/\D/g, '').length < 7
+          || address.length < 10 || body.termsAccepted !== true) {
+        return fail('invalid_cart', 400);
+      }
+      await store.insert({
+        id, plan, plan_name: plans[plan].name,
+        amount_sen: plans[plan].price * 100, quantity: plans[plan].count,
+        member_id: member.id, name, email: member.email, phone, address,
+      });
+      const order = await store.get(id, member.id);
+      if (!order) return fail('order_missing', 404);
+      if (order.plan !== plan) return fail('cart_changed', 409);
+      await store.update(order.id, { payment_state: 'eq.draft' }, { name, phone, address });
+      return json(describe(order));
+    }
+
+    const body = request.method === 'POST' ? await request.json() : null;
+    const id = body?.id ?? url.searchParams.get('order');
+    if (typeof id !== 'string' || !uuid.test(id)) return fail('order_missing', 404);
+    const order = await store.get(id, member.id);
+    if (!order) return fail('order_missing', 404);
+
+    if (route === 'status' && request.method === 'GET') {
+      const payment = await status(store, chip, order);
+      const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
+      return json({ ...payment, delivery });
+    }
+    if (route === 'pay' && request.method === 'POST') {
+      if (order.payment_state !== 'draft') return json(await status(store, chip, order));
+      const methods = Object.values(await chip.checkoutMethods(order.amount_sen));
+      const codes = [...new Set(methods.flat())];
+      if (!codes.length || (mode === 'live' && methods.some(group => !group.length))) return fail('method_unavailable', 503);
+      let reservation = await store.reserve(id);
+      if (reservation === 'sold_out') {
+        const expired = await store.expiredReservations();
+        if (expired.length) {
+          await Promise.allSettled(expired.map(checkout => status(store, chip, checkout)));
+          reservation = await store.reserve(id);
+        }
+      }
+      if (reservation === 'sold_out') return fail('sold_out', 409);
+      if (reservation !== 'reserved') return json(await status(store, chip, await store.get(id, member.id) ?? order));
+
+      let purchase;
+      try {
+        purchase = await chip.createPurchase({
+          ...chipOrder(order),
+          email: order.email,
+          language: body.language === 'en' ? 'en' : 'ms',
+          due: Math.floor(Date.now() / 1000) + 1800,
+          returnUrl: new URL(`/bloomcare/payment/?order=${id}&chip=return`, siteOrigin).href,
+        }, codes);
+      } catch (error) {
+        // An unknown creation result must be reconciled before another
+        // purchase can be issued for the same checkout.
+        if (error instanceof Error && 'definiteRejection' in error && error.definiteRejection) {
+          await store.update(id, { payment_state: 'eq.creating' }, { payment_state: 'draft' });
+        }
+        throw error;
+      }
+      if ('unavailable' in purchase) {
+        await store.update(id, { payment_state: 'eq.creating' }, { payment_state: 'draft' });
+        return fail('method_unavailable', 409);
+      }
+      const opened = await store.update(id, { payment_state: 'eq.creating' }, {
+        payment_state: 'open',
+        chip_purchase_id: purchase.purchaseId,
+        checkout_url: purchase.checkoutUrl,
+      });
+      if (!opened) return json(describe(await store.get(id, member.id) ?? order));
+      return json(await reconcile(store, opened, purchase));
+    }
+    return fail('route_not_found', 404);
+  } catch (error) {
+    console.error('BloomCare commerce request failed', route, error instanceof Error ? error.name : 'Unknown');
+    return fail('checkout_error', 502);
+  }
+});

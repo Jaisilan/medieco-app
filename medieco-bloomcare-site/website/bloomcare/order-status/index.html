@@ -7,7 +7,7 @@
   <title>Jejak tempahan · BloomCare</title>
   <link rel="stylesheet" href="../checkout.css">
   <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js"></script>
-  <script type="module" src="../tracker-demo.js"></script>
+  <script type="module" src="../tracker.js"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
 </head>
@@ -27,7 +27,7 @@
   </header>
   <main class="wrap tracker">
     <div class="heading"><h1>Jejak tempahan</h1></div>
-    <p class="demo-note">Pratonton. Status dan nombor penjejakan adalah contoh.</p>
+    <p id="checkout-alert" class="checkout-alert" role="status">Memuatkan tempahan…</p>
     <section class="panel tracking-panel" id="tracking-order" aria-labelledby="tracking-title" hidden>
       <div class="tracking-header">
         <div>
@@ -45,23 +45,17 @@
         </div>
       </template>
       <div class="tracking-number" id="tracking-number" hidden>
-        <h3>Nombor penjejakan contoh</h3>
+        <h3>Nombor penjejakan</h3>
         <p id="courier-reference"></p>
       </div>
-      <details class="tracking-preview">
-        <summary>Kawalan pratonton</summary>
-        <p>Simulasikan kemas kini daripada pasukan BloomCare.</p>
-        <button class="btn primary" id="tracking-advance" type="button"></button>
-        <p class="message" id="tracking-error" role="alert" hidden>Status contoh tidak dapat disimpan dalam pelayar ini.</p>
-      </details>
     </section>
     <section class="panel" aria-labelledby="tracking-empty-heading" id="tracking-empty" hidden>
-      <h2 id="tracking-empty-heading">Tiada tempahan contoh</h2>
-      <p id="tracking-empty-message">Pilih pelan dan selesaikan bayaran contoh untuk menjejak tempahan.</p>
+      <h2 id="tracking-empty-heading">Tiada tempahan lagi</h2>
+      <p id="tracking-empty-message">Tempahan yang telah dibayar akan dipaparkan di sini.</p>
       <div class="actions"><a class="btn primary" id="tracking-empty-link" href="../#pelan">Lihat semua pelan</a></div>
     </section>
     <details class="tracking-orders" id="tracking-orders" hidden>
-      <summary>Tempahan contoh lain</summary>
+      <summary>Tempahan lain</summary>
       <ul id="tracking-orders-list"></ul>
     </details>
     <noscript><p>Hidupkan JavaScript untuk melihat status tempahan.</p></noscript>

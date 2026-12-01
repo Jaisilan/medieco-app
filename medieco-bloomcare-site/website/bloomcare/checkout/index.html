@@ -5,9 +5,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>BloomCare</title>
   <script type="module">
-    import { checkoutPath, readSession } from '../checkout-session.js';
-    const plan = new URLSearchParams(location.search).get('plan') ?? readSession()?.plan;
-    location.replace(checkoutPath('', plan));
+    import { isPlan, path } from '../commerce.js';
+    const plan = new URLSearchParams(location.search).get('plan');
+    location.replace(isPlan(plan) ? path('cart', { plan }) : path() + '#pelan');
   </script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>

@@ -1,7 +1,6 @@
 import { observeFloatingNav } from './floating-nav.js';
 import { plans } from './catalog.js';
-import { checkoutPath, readSession, saveSession } from './checkout-session.js';
-import { orderPath } from './order-demo.js';
+import { api, isOrder, loginPath, path } from './commerce.js';
 
 const el = (id) => document.getElementById(id);
 const planLinks = document.querySelectorAll('[data-choose]');
@@ -10,23 +9,37 @@ const dialogError = el('member-error');
 const menu = el('menu');
 const menuButton = document.querySelector('.hamb');
 const params = new URLSearchParams(window.location.search);
+const resumePayment = params.get('view') === 'payment';
 let selectedPlan;
 let trackingId;
 let restoreMenuFocus = false;
 
-function continueWithMember() {
+function destination() {
+  if (selectedPlan) return path('cart', { plan: selectedPlan });
+  if (resumePayment && isOrder(trackingId)) return path('payment', { order: trackingId });
+  return path('order-status', isOrder(trackingId) ? { order: trackingId } : {});
+}
+
+async function continueWithMember() {
+  const button = el('ewn-sign-in');
+  button.disabled = true;
+  dialogError.hidden = true;
   try {
-    if (selectedPlan) saveSession(selectedPlan, 'cart');
-    else if (!readSession()) saveSession(null, 'tracking');
-  } catch {
-    dialogError.hidden = false;
-    if (!memberDialog.open) memberDialog.showModal();
-    return;
+    await api('session');
+    window.location.assign(destination());
+  } catch (error) {
+    if (error.status === 401) {
+      const order = isOrder(trackingId) ? { order: trackingId } : {};
+      window.location.assign(selectedPlan
+        ? loginPath('cart', { plan: selectedPlan })
+        : loginPath(resumePayment ? 'payment' : 'order-status', order));
+    } else {
+      dialogError.textContent = 'Tempahan dalam talian belum tersedia. Sila cuba lagi kemudian.';
+      dialogError.hidden = false;
+    }
+  } finally {
+    button.disabled = false;
   }
-  if (memberDialog.open) memberDialog.close();
-  const destination = selectedPlan ? checkoutPath('cart', selectedPlan) : orderPath(trackingId);
-  if (params.has('plan') || params.get('view') === 'orders') window.location.replace(destination);
-  else window.location.assign(destination);
 }
 
 function requestMember(plan, orderId) {
@@ -39,11 +52,11 @@ function requestMember(plan, orderId) {
   el('member-plan').hidden = !plan;
   el('member-description').textContent = plan
     ? 'Sahkan keahlian anda untuk membuka troli dengan butiran daripada profil EWN anda.'
-    : 'Log masuk dengan EWN untuk melihat tempahan BloomCare anda.';
+    : resumePayment ? 'Log masuk dengan EWN untuk menyambung bayaran.'
+      : 'Log masuk dengan EWN untuk melihat tempahan BloomCare anda.';
   dialogError.hidden = true;
 
-  if (readSession()) continueWithMember();
-  else memberDialog.showModal();
+  if (!memberDialog.open) memberDialog.showModal();
 }
 
 for (const link of document.querySelectorAll('[data-choose], [data-track-order]')) {
@@ -78,5 +91,13 @@ menu.addEventListener('click', (event) => {
 });
 
 const requestedPlan = params.get('plan');
-if (params.get('view') === 'orders') requestMember(undefined, params.get('order'));
+if (params.get('view') === 'orders' || resumePayment) requestMember(undefined, params.get('order'));
 else if (Object.hasOwn(plans, requestedPlan)) requestMember(requestedPlan);
+
+if (params.has('signin')) {
+  const notice = el('sign-in-notice');
+  notice.textContent = params.get('signin') === 'ineligible'
+    ? 'Keahlian EWN anda belum layak untuk membuat tempahan BloomCare.'
+    : 'Log masuk EWN tidak berjaya. Sila cuba lagi.';
+  notice.hidden = false;
+}

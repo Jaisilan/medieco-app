@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../checkout.css">
   <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js"></script>
   <link rel="stylesheet" href="../pricing.css">
-  <script type="module" src="../checkout-demo.js"></script>
+  <script type="module" src="../checkout.js"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
 </head>
@@ -32,13 +32,15 @@
       <h1>Troli anda</h1>
       <p>Semak pelan dan butiran penghantaran daripada profil EWN anda.</p>
     </div>
-    <p class="demo-note">Pratonton dengan akaun EWN contoh dan bayaran simulasi.</p>
+    <p id="checkout-alert" class="checkout-alert" role="alert" hidden></p>
     <div class="checkout-grid">
       <aside class="summary" id="order-summary" aria-labelledby="summary-heading" hidden>
         <h2 id="summary-heading">Ringkasan tempahan</h2>
         <div class="summary-body">
-          <p class="plan-name" id="plan-name"></p>
-          <p id="plan-description"></p>
+          <div class="summary-product">
+            <img src="../assets/box.webp" alt="" width="64" height="64">
+            <div><p class="plan-name" id="plan-name"></p><p id="plan-description"></p></div>
+          </div>
           <dl>
             <div class="due"><dt>Jumlah bayaran</dt><dd class="price-figure" id="plan-price"></dd></div>
             <div><dt>Tuntutan berpotensi</dt><dd class="price-figure" id="plan-claim"></dd></div>
@@ -47,9 +49,9 @@
           <p class="summary-note">Jumlah tuntutan tertakluk pada kelulusan.</p>
         </div>
       </aside>
-      <section class="panel" id="stage" aria-live="polite" aria-labelledby="stage-heading"></section>
+      <section class="panel" id="stage" aria-live="polite" aria-labelledby="stage-heading"><h2 id="stage-heading">Memuatkan tempahan…</h2></section>
     </div>
-    <noscript><p>Hidupkan JavaScript untuk mencuba pratonton tempahan.</p></noscript>
+    <noscript><p>Hidupkan JavaScript untuk membuat tempahan.</p></noscript>
   </main>
   <footer><div class="wrap checkout-footer">BloomCare × Ekosistem Warisan Negara <a href="../terms/">Terma dan Syarat</a> <a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a></div></footer>
 </body>

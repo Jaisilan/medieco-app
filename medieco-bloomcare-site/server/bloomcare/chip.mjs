@@ -2,6 +2,7 @@ import { plans } from '../../website/bloomcare/catalog.js';
 
 const apiUrl = 'https://gate.chip-in.asia/api/v1/';
 const currency = 'MYR';
+export const paidChipStatuses = new Set(['paid', 'cleared', 'settled']);
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const methodGroups = {
   duitnow: (code, name) => /duit[\s_-]*now/i.test(code + ' ' + name),
@@ -14,6 +15,10 @@ export function isChipPaymentMethod(value) {
 }
 
 function orderDetails(order) {
+  if (Number.isSafeInteger(order.amount) && order.amount > 0 && typeof order.productName === 'string'
+      && /^[a-z\d_-]{1,128}$/i.test(order.reference ?? '')) {
+    return { productName: order.productName, amount: order.amount };
+  }
   if (!Object.hasOwn(plans, order.planId) || !/^[a-z\d_-]{1,128}$/i.test(order.reference ?? '')) {
     throw new Error('A valid BloomCare plan and order reference are required.');
   }
@@ -37,22 +42,19 @@ function hostedCheckout(value) {
   return url.href;
 }
 
-/**
- * Server-side adapter for CHIP test purchases. Call with an order loaded by
- * the server. The application is responsible for storing the purchase ID and
- * coordinating creation so retries for one order reuse its existing purchase.
- */
-export function createChipSandbox({
-  returnUrl,
+// The caller owns order persistence and serializes purchase creation.
+export function createChipClient({
   apiKey,
   brandId,
+  testMode,
+  successCallback,
   fetchImpl = fetch,
 }) {
-  if (!apiKey?.trim() || !uuid.test(brandId ?? '')) {
-    throw new Error('The CHIP test key and Brand ID are required.');
+  if (!apiKey?.trim() || !uuid.test(brandId ?? '') || typeof testMode !== 'boolean') {
+    throw new Error('The CHIP credentials and payment mode are required.');
   }
 
-  const returnToBloomCare = returnAddress(returnUrl);
+  const callback = successCallback ? returnAddress(successCallback) : undefined;
 
   async function request(path, body) {
     const response = await fetchImpl(new URL(path, apiUrl), {
@@ -67,13 +69,15 @@ export function createChipSandbox({
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
-      throw new Error(`CHIP API request failed (HTTP ${response.status}).`);
+      const error = new Error(`CHIP API request failed (HTTP ${response.status}).`);
+      error.definiteRejection = [400, 401, 403, 404, 422].includes(response.status);
+      throw error;
     }
     return response.json();
   }
 
-  async function availableMethods() {
-    const query = new URLSearchParams({ brand_id: brandId, currency, country: 'MY' });
+  async function availableMethods(amount) {
+    const query = new URLSearchParams({ brand_id: brandId, currency, country: 'MY', amount: String(amount) });
     const result = await request(`payment_methods/?${query}`);
     if (!Array.isArray(result.available_payment_methods)) {
       throw new Error('CHIP did not return a payment method list.');
@@ -87,8 +91,8 @@ export function createChipSandbox({
   }
 
   function verify(purchase, order, amount, purchaseId = purchase?.id) {
-    if (purchase?.is_test !== true) {
-      throw new Error('CHIP did not confirm this purchase as test mode.');
+    if (purchase?.is_test !== testMode) {
+      throw new Error('The CHIP purchase mode did not match the configured mode.');
     }
     const checks = {
       id: uuid.test(purchaseId ?? '') && purchase.id === purchaseId,
@@ -97,49 +101,71 @@ export function createChipSandbox({
       currency: purchase.purchase?.currency === currency,
       total: purchase.purchase?.total === amount,
       status: typeof purchase.status === 'string',
+      charged: !paidChipStatuses.has(purchase.status) || (
+        purchase.marked_as_paid !== true && purchase.payment?.amount === amount
+        && purchase.payment?.currency === currency && purchase.payment?.is_outgoing === false
+      ),
     };
     const mismatches = Object.keys(checks).filter((key) => !checks[key]);
     if (mismatches.length) {
       throw new Error(`CHIP purchase verification failed for ${mismatches.join(', ')}.`);
     }
 
-    return { purchaseId, status: purchase.status };
+    return {
+      purchaseId,
+      status: purchase.status,
+      checkoutUrl: purchase.checkout_url ? hostedCheckout(purchase.checkout_url) : undefined,
+      paymentMethod: /^[a-z\d_-]{1,60}$/i.test(purchase.transaction_data?.payment_method ?? '')
+        ? purchase.transaction_data.payment_method : 'chip',
+    };
   }
 
   return {
-    async listPaymentMethods() {
-      return Object.entries(await availableMethods())
+    getPublicKey: () => request('public_key/'),
+    async listPaymentMethods(amount = 48000) {
+      return Object.entries(await availableMethods(amount))
         .filter(([, codes]) => codes.length > 0)
         .map(([method]) => method);
     },
 
-    async createPurchase(order) {
+    async checkoutMethods(amount) {
+      return availableMethods(amount);
+    },
+
+    async createPurchase(order, codes) {
       const { productName, amount } = orderDetails(order);
+      const returnToBloomCare = returnAddress(order.returnUrl);
       if (typeof order.email !== 'string' || order.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email)) {
-        throw new Error('The test order requires a valid customer email.');
+        throw new Error('The order requires a valid customer email.');
       }
-      let whitelist;
-      if (order.method !== undefined) {
+      let whitelist = codes;
+      if (!whitelist && order.method !== undefined) {
         if (!isChipPaymentMethod(order.method)) throw new Error('Invalid CHIP payment method.');
-        whitelist = (await availableMethods())[order.method];
-        if (whitelist.length === 0) return { unavailable: true };
+        whitelist = (await availableMethods(amount))[order.method];
       }
+      if (whitelist?.length === 0) return { unavailable: true };
       const purchase = await request('purchases/', {
         brand_id: brandId,
         reference: order.reference,
         client: { email: order.email },
-        purchase: { currency, products: [{ name: productName, price: amount, quantity: 1 }] },
+        purchase: {
+          currency,
+          products: [{ name: productName, price: amount, quantity: 1 }],
+          ...(order.language && { language: order.language }),
+          ...(order.due && { due_strict: true }),
+        },
+        ...(order.due && { due: order.due }),
+        ...(callback && { success_callback: callback }),
         ...(whitelist && { payment_method_whitelist: whitelist }),
-        send_receipt: false,
+        send_receipt: !testMode,
         success_redirect: returnToBloomCare,
         failure_redirect: returnToBloomCare,
         cancel_redirect: returnToBloomCare,
         pending_redirect: returnToBloomCare,
       });
-      return {
-        ...verify(purchase, order, amount),
-        checkoutUrl: hostedCheckout(purchase.checkout_url),
-      };
+      const verified = verify(purchase, order, amount);
+      if (!verified.checkoutUrl) throw new Error('Missing CHIP checkout address.');
+      return verified;
     },
 
     async getPurchase(order) {
@@ -149,6 +175,19 @@ export function createChipSandbox({
       }
       const purchase = await request(`purchases/${order.purchaseId}/`);
       return verify(purchase, order, amount, order.purchaseId);
+    },
+  };
+}
+
+export function createChipSandbox({ returnUrl, ...options }) {
+  const returnToBloomCare = returnAddress(returnUrl);
+  const client = createChipClient({ ...options, testMode: true });
+  return {
+    listPaymentMethods: client.listPaymentMethods,
+    createPurchase: (order) => client.createPurchase({ ...order, returnUrl: returnToBloomCare }, undefined),
+    async getPurchase(order) {
+      const { purchaseId, status } = await client.getPurchase(order);
+      return { purchaseId, status };
     },
   };
 }

@@ -11,6 +11,12 @@
       "permanent": false
     }
   ],
+  "rewrites": [
+    {
+      "source": "/bloomcare/api/:action/",
+      "destination": "https://glbgrkalikmhnzmejvhi.supabase.co/functions/v1/bloomcare-commerce/:action"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
