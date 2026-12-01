@@ -1,4 +1,4 @@
-import { createChipClient, paidChipStatuses } from '../../../server/bloomcare/chip.mjs';
+import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../../server/bloomcare/chip.mjs';
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createStore } from './store.ts';
@@ -72,6 +72,7 @@ type Store = ReturnType<typeof createStore>;
 type Order = NonNullable<Awaited<ReturnType<Store['get']>>>;
 type Chip = ReturnType<typeof createChipClient>;
 type Purchase = Awaited<ReturnType<Chip['getPurchase']>>;
+const changeableChipStatuses = new Set(['created', 'sent', 'viewed', 'overdue', 'error', 'blocked']);
 let verificationKey: Promise<CryptoKey> | undefined;
 
 async function validSignature(chip: Chip, raw: ArrayBuffer, signature: string) {
@@ -92,7 +93,7 @@ function chipOrder(order: Order) {
   return { reference: order.id, amount: order.amount_sen, productName: `BloomCare · ${order.plan_name}` };
 }
 
-function describe(order: Order, state = order.payment_state, checkoutUrl?: string) {
+function describe(order: Order, state = order.payment_state, checkoutUrl?: string, canChangeMethod = false) {
   return {
     id: order.id,
     plan: order.plan,
@@ -101,6 +102,7 @@ function describe(order: Order, state = order.payment_state, checkoutUrl?: strin
     quantity: order.quantity,
     state,
     ...(checkoutUrl && { checkoutUrl }),
+    ...(canChangeMethod && { canChangeMethod }),
     ...(order.paid_at && { paidAt: order.paid_at }),
   };
 }
@@ -116,7 +118,8 @@ async function reconcile(store: Store, order: Order, purchase: Purchase) {
   }
   const state = ['error', 'blocked'].includes(purchase.status) ? 'failed' :
     purchase.status.startsWith('pending_') || ['hold', 'preauthorized'].includes(purchase.status) ? 'pending' : 'open';
-  return describe(order, state, ['open', 'failed'].includes(state) ? order.checkout_url ?? undefined : undefined);
+  const canResume = changeableChipStatuses.has(purchase.status);
+  return describe(order, state, canResume ? order.checkout_url ?? undefined : undefined, canResume);
 }
 
 async function status(store: Store, chip: Chip, order: Order) {
@@ -201,6 +204,11 @@ Deno.serve(async request => {
       const list = await store.list(member.id);
       return json({ orders: list.map(order => describe(order)), review });
     }
+    if (route === 'methods' && request.method === 'GET') {
+      const plan = url.searchParams.get('plan');
+      if (!planId(plan)) return fail('invalid_plan', 400);
+      return json({ methods: await chip.listPaymentMethods(plans[plan].price * 100) });
+    }
     if (route === 'cart' && request.method === 'POST') {
       const body = await request.json();
       const { id, plan } = body;
@@ -235,11 +243,21 @@ Deno.serve(async request => {
       const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
       return json({ ...payment, delivery, review });
     }
+    if (route === 'change-method' && request.method === 'POST') {
+      if (order.payment_state !== 'open' || !order.chip_purchase_id) return json(describe(order));
+      const details = { ...chipOrder(order), purchaseId: order.chip_purchase_id };
+      const current = await chip.getPurchase(details);
+      if (!changeableChipStatuses.has(current.status)) return json(await reconcile(store, order, current));
+      const cancelled = await chip.cancelPurchase(details);
+      return json(await reconcile(store, order, cancelled));
+    }
     if (route === 'pay' && request.method === 'POST') {
       if (order.payment_state !== 'draft') return json(await status(store, chip, order));
-      const methods = Object.values(await chip.checkoutMethods(order.amount_sen));
-      const codes = [...new Set(methods.flat())];
-      if (!codes.length || (mode === 'live' && methods.some(group => !group.length))) return fail('method_unavailable', 503);
+      const method = body.method;
+      if (!isChipPaymentMethod(method)) return fail('payment_method_required', 400);
+      const methods = await chip.checkoutMethods(order.amount_sen);
+      const codes = methods[method];
+      if (!codes.length) return fail('method_unavailable', 409);
       let reservation = await store.reserve(id);
       if (reservation === 'sold_out') {
         const expired = await store.expiredReservations();

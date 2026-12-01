@@ -1,6 +1,6 @@
 # BloomCare site
 
-The storefront lives under `website/bloomcare/`. The buying flow is EWN sign-in, delivery review in the cart, and CHIP’s hosted checkout. Verified payments create orders in the existing `medieco-core` Medieco order console. The tracker reads the member’s orders and delivery details from the server.
+The storefront lives under `website/bloomcare/`. The buying flow is EWN sign-in, delivery review and payment method selection in the cart, and CHIP’s hosted checkout. Verified payments create orders in the existing `medieco-core` Medieco order console. The tracker reads the member’s orders and delivery details from the server.
 
 ## Deploy
 

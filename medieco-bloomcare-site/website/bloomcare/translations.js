@@ -1,4 +1,10 @@
 export default {
+  "Kaedah ini belum tersedia daripada CHIP.": "This method is currently unavailable from CHIP.",
+  "Tiada kaedah bayaran tersedia buat masa ini.": "No payment methods are available right now.",
+  "Kaedah bayaran yang dipilih tidak lagi tersedia. Pilih kaedah lain.": "Your selected payment method is no longer available. Choose another method.",
+  "Pilih kaedah bayaran di troli sebelum meneruskan ke CHIP.": "Choose a payment method in your cart before continuing to CHIP.",
+  "Tukar kaedah bayaran": "Change payment method",
+  "Kaedah bayaran belum dapat ditukar. Semak status bayaran dan cuba lagi.": "Could not change the payment method. Check the payment status and try again.",
   "Ujian checkout · BloomCare": "Checkout test · BloomCare",
   "Ujian checkout BloomCare": "BloomCare checkout test",
   "Akses ujian pasukan": "Team test access",
@@ -9,7 +15,6 @@ export default {
   "Ujian pasukan · Gunakan butiran contoh. Bayaran sebenar tidak dikenakan.": "Team test · Use sample details. No real payment will be collected.",
   "Sambung ke pembayaran": "Continue to checkout",
   "Semak status bayaran CHIP untuk tempahan anda.": "Check the CHIP payment status for your order.",
-  "DuitNow QR, FPX, kad debit dan kad kredit tersedia di halaman CHIP.": "DuitNow QR, FPX, debit and credit cards are available on CHIP’s checkout.",
   "Log masuk dengan EWN untuk menyambung bayaran.": "Sign in with EWN to resume payment.",
   "Tempahan dalam talian belum tersedia. Sila cuba lagi kemudian.": "Online ordering is currently unavailable. Please check back later.",
   "Keahlian EWN anda belum layak untuk membuat tempahan BloomCare.": "Your EWN membership is not currently eligible for BloomCare orders.",

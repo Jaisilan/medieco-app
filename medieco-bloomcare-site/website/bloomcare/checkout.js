@@ -7,6 +7,11 @@ const params = new URLSearchParams(window.location.search);
 const planId = params.get('plan');
 const orderId = params.get('order');
 const draftKey = (plan) => `bloomcare-cart:${plan}`;
+const paymentMethods = {
+  duitnow: ['DuitNow QR', 'Imbas kod QR dengan aplikasi bank atau e-dompet.'],
+  fpx: ['FPX', 'Bayar melalui perbankan dalam talian.'],
+  card: ['Kad debit atau kredit', 'Masukkan butiran kad pada halaman CHIP.'],
+};
 
 function showPanel(heading, content) {
   stage.innerHTML = `<h2 id="stage-heading">${heading}</h2>${content}`;
@@ -42,6 +47,48 @@ function showError(error) {
   el('checkout-problem').textContent = message;
 }
 
+async function loadPaymentMethods(plan) {
+  const status = el('payment-method-status');
+  const choices = el('payment-method-options');
+  const retry = el('reload-payment-methods');
+  const submit = el('checkout-submit');
+  retry.hidden = true;
+  submit.disabled = true;
+  choices.replaceChildren();
+  status.textContent = 'Menyemak kaedah pembayaran CHIP…';
+
+  try {
+    const { methods } = await api('methods', { plan });
+    const available = new Set(methods);
+    for (const [id, [title, hint]] of Object.entries(paymentMethods)) {
+      const enabled = available.has(id);
+      const label = document.createElement('label');
+      label.className = 'payment-method';
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'radio', name: 'method', value: id, required: enabled, disabled: !enabled });
+      const description = document.createElement('span');
+      const name = document.createElement('strong');
+      name.textContent = title;
+      const guide = document.createElement('small');
+      guide.textContent = enabled ? hint : 'Kaedah ini belum tersedia daripada CHIP.';
+      description.append(name, guide);
+      label.append(input, description);
+      choices.append(label);
+    }
+
+    const anyAvailable = Object.keys(paymentMethods).some(id => available.has(id));
+    submit.disabled = !anyAvailable;
+    retry.hidden = anyAvailable;
+    status.textContent = anyAvailable ? '' : 'Tiada kaedah bayaran tersedia buat masa ini.';
+  } catch (error) {
+    if (error.status === 401) requireLogin('cart', { plan });
+    else {
+      status.textContent = 'Kaedah pembayaran CHIP belum dapat disemak. Sila cuba lagi.';
+      retry.hidden = false;
+    }
+  }
+}
+
 async function cart() {
   if (!isPlan(planId)) {
     window.location.replace(path() + '#pelan');
@@ -63,12 +110,18 @@ async function cart() {
       <textarea id="delivery-address" name="address" rows="3" autocomplete="street-address" maxlength="480" minlength="10" required aria-describedby="address-hint"></textarea>
       <p id="address-hint">Sertakan poskod, bandar dan negeri. Perubahan hanya untuk tempahan ini.</p>
       <p>Pasukan BloomCare akan menghubungi anda untuk mengesahkan saiz dan kandungan kotak.</p>
+      <fieldset class="payment-methods">
+        <legend>Kaedah bayaran</legend>
+        <div id="payment-method-options"></div>
+        <p id="payment-method-status" role="status"></p>
+        <button class="textlink" type="button" id="reload-payment-methods" hidden>Cuba Lagi</button>
+      </fieldset>
       <label class="terms-choice">
         <input name="terms" type="checkbox" required>
         <span><span>Saya bersetuju dengan</span> <a href="../terms/" target="_blank" rel="noopener">Terma dan Syarat</a>.</span>
       </label>
-      <div class="actions"><button class="btn primary" type="submit">Sahkan dan Teruskan ke CHIP</button></div>
-      <p class="review-note">DuitNow QR, FPX, kad debit dan kad kredit tersedia di halaman CHIP.</p>
+      <div class="actions"><button class="btn primary" id="checkout-submit" type="submit" disabled>Sahkan dan Teruskan ke CHIP</button></div>
+      <p class="review-note">Butiran bayaran anda dimasukkan di halaman selamat CHIP.</p>
     </form>
   `);
   const form = el('delivery-form');
@@ -76,6 +129,8 @@ async function cart() {
   form.elements.phone.value = member.phone;
   form.elements.address.value = member.address;
   el('member-email').textContent = member.email;
+  el('reload-payment-methods').addEventListener('click', () => loadPaymentMethods(planId));
+  loadPaymentMethods(planId);
 
   let id = crypto.randomUUID();
   try {
@@ -87,7 +142,9 @@ async function cart() {
   }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const submit = form.querySelector('button[type="submit"]');
+    const submit = el('checkout-submit');
+    const method = new FormData(form).get('method');
+    if (!Object.hasOwn(paymentMethods, method)) return;
     submit.disabled = true;
     alert('');
     try {
@@ -100,10 +157,18 @@ async function cart() {
         return;
       }
       try {
-        await openChip(order.id);
-      } catch {
-        // The order already exists. Its status page can resume the same purchase.
-        window.location.assign(path('payment', { order: order.id }));
+        await openChip(order.id, method);
+      } catch (error) {
+        if (error.message === 'method_unavailable') {
+          await loadPaymentMethods(planId);
+          alert('Kaedah bayaran yang dipilih tidak lagi tersedia. Pilih kaedah lain.');
+        } else if (error.message === 'sold_out') {
+          alert('Had pakej telah dicapai');
+          submit.disabled = false;
+        } else {
+          // Keep the same order if the CHIP purchase may already exist.
+          window.location.assign(path('payment', { order: order.id }));
+        }
       }
     } catch (error) {
       if (error.status === 401) requireLogin('cart', { plan: planId });
@@ -115,8 +180,8 @@ async function cart() {
   });
 }
 
-async function openChip(id) {
-  const payment = await api('pay', { body: { id, language: document.documentElement.lang } });
+async function openChip(id, method) {
+  const payment = await api('pay', { body: { id, method, language: document.documentElement.lang } });
   if (payment.checkoutUrl) window.location.assign(payment.checkoutUrl);
   else window.location.assign(path('payment', { order: id }));
 }
@@ -168,27 +233,10 @@ async function showPayment(order, returned = false) {
 
   if (status === 'draft') {
     showPanel('Sambung ke pembayaran', `
-      <p>Butiran bayaran anda dimasukkan di halaman selamat CHIP.</p>
-      <div class="actions"><button class="btn primary" id="open-chip" type="button">Bayar dengan CHIP</button><a class="textlink" id="edit-cart">Kembali ke troli</a></div>
+      <p>Pilih kaedah bayaran di troli sebelum meneruskan ke CHIP.</p>
+      <div class="actions"><a class="btn primary" id="edit-cart">Kembali ke troli</a></div>
     `);
     el('edit-cart').href = path('cart', { plan: order.plan });
-    el('open-chip').addEventListener('click', async (event) => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      alert('');
-      try {
-        await openChip(order.id);
-      } catch (error) {
-        if (error.status === 401) requireLogin('payment', { order: order.id });
-        else if (error.message === 'sold_out') {
-          showPanel('Had pakej telah dicapai', '<p>Hubungi BloomCare untuk menyemak ketersediaan pakej.</p>');
-        } else {
-          alert('Halaman CHIP tidak dapat dibuka. Semak status sebelum mencuba lagi.');
-          await refreshPayment();
-        }
-        button.disabled = false;
-      }
-    });
     return;
   }
 
@@ -203,10 +251,28 @@ async function showPayment(order, returned = false) {
     <p>${description}</p>
     <div class="actions">
       ${order.checkoutUrl ? '<a class="btn primary" id="resume-chip">Sambung Bayaran CHIP</a>' : ''}
+      ${order.canChangeMethod ? '<button class="textlink" id="change-payment" type="button">Tukar kaedah bayaran</button>' : ''}
       <button class="textlink" id="check-payment" type="button">Semak status bayaran</button>
     </div>
   `);
   if (order.checkoutUrl) el('resume-chip').href = order.checkoutUrl;
+  el('change-payment')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    alert('');
+    try {
+      const next = await api('change-method', { body: { id: order.id } });
+      if (next.state === 'closed') {
+        forgetDraft(order);
+        window.location.assign(path('cart', { plan: order.plan }));
+      } else {
+        await refreshPayment();
+      }
+    } catch {
+      alert('Kaedah bayaran belum dapat ditukar. Semak status bayaran dan cuba lagi.');
+      button.disabled = false;
+    }
+  });
   el('check-payment').addEventListener('click', async (event) => {
     const button = event.currentTarget;
     button.disabled = true;

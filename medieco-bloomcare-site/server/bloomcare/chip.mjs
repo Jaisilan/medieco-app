@@ -120,6 +120,16 @@ export function createChipClient({
     };
   }
 
+  async function lookupPurchase(order, cancel = false) {
+    const { amount } = orderDetails(order);
+    if (!uuid.test(order.purchaseId ?? '')) {
+      throw new Error('A valid CHIP purchase ID is required.');
+    }
+    const path = `purchases/${order.purchaseId}/`;
+    const purchase = cancel ? await request(path + 'cancel/', {}) : await request(path);
+    return verify(purchase, order, amount, order.purchaseId);
+  }
+
   return {
     getPublicKey: () => request('public_key/'),
     async listPaymentMethods(amount = 48000) {
@@ -168,14 +178,8 @@ export function createChipClient({
       return verified;
     },
 
-    async getPurchase(order) {
-      const { amount } = orderDetails(order);
-      if (!uuid.test(order.purchaseId ?? '')) {
-        throw new Error('A valid CHIP purchase ID is required.');
-      }
-      const purchase = await request(`purchases/${order.purchaseId}/`);
-      return verify(purchase, order, amount, order.purchaseId);
-    },
+    getPurchase: (order) => lookupPurchase(order),
+    cancelPurchase: (order) => lookupPurchase(order, true),
   };
 }
 
