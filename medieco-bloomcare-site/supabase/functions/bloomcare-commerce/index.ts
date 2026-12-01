@@ -2,14 +2,14 @@ import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../.
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createStore } from './store.ts';
-import { createReview } from './review.ts';
-import { reviewExpiresAt, reviewInviteHash } from './review-config.ts';
+import { createReview, sampleEmail } from './review.ts';
+import { publicCheckoutTest } from './review-config.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const configuredMode = env('BLOOMCARE_CHECKOUT_MODE');
 // Setting up EWN and explicitly enabling checkout displaces the review
 // path. A review deployment can only reach CHIP and storage in test mode.
-const review = !configuredMode && /^[a-f\d]{64}$/.test(reviewInviteHash);
+const review = !configuredMode && publicCheckoutTest;
 const mode = review ? 'test' : configuredMode;
 const siteOrigin = env('BLOOMCARE_SITE_ORIGIN') || (review ? 'https://medieco-bloomcare.vercel.app' : '');
 const storeUrl = env('SUPABASE_URL');
@@ -47,7 +47,7 @@ function configPresent() {
     return origin.protocol === 'https:' && origin.origin === siteOrigin
       && ['live', 'test'].includes(mode) && Boolean(chipKey) && uuid.test(chipBrand)
       && Boolean(storeUrl && serviceKey)
-      && (review ? Date.now() < reviewExpiresAt : Object.values(identity).every(Boolean));
+      && (review || Object.values(identity).every(Boolean));
   } catch {
     return false;
   }
@@ -64,7 +64,7 @@ function createServices() {
     successCallback: new URL('/functions/v1/bloomcare-commerce/chip-callback', storeUrl).href,
   });
   const ewn = review ? null : createEwn(identity);
-  const testAccess = review ? createReview(serviceKey, reviewInviteHash, reviewExpiresAt) : null;
+  const testAccess = review ? createReview(serviceKey) : null;
   return { store, chip, ewn, testAccess };
 }
 
@@ -90,7 +90,8 @@ async function validSignature(chip: Chip, raw: ArrayBuffer, signature: string) {
 }
 
 function chipOrder(order: Order) {
-  return { reference: order.id, amount: order.amount_sen, productName: `BloomCare · ${order.plan_name}` };
+  const prefix = mode === 'test' ? '[TEST] BloomCare' : 'BloomCare';
+  return { reference: order.id, amount: order.amount_sen, productName: `${prefix} · ${order.plan_name}` };
 }
 
 function describe(order: Order, state = order.payment_state, checkoutUrl?: string, canChangeMethod = false) {
@@ -103,14 +104,15 @@ function describe(order: Order, state = order.payment_state, checkoutUrl?: strin
     state,
     ...(checkoutUrl && { checkoutUrl }),
     ...(canChangeMethod && { canChangeMethod }),
-    ...(order.paid_at && { paidAt: order.paid_at }),
+    ...(order.paid_at && { paidAt: order.paid_at, receiptEmail: order.email && order.email !== sampleEmail ? order.email : null }),
   };
 }
 
 async function reconcile(store: Store, order: Order, purchase: Purchase) {
   if (paidChipStatuses.has(purchase.status)) {
     await store.confirm(order.id, purchase.purchaseId, purchase.paymentMethod);
-    return describe(order, 'paid');
+    const paid = await store.get(order.id, order.member_id);
+    return paid ? describe(paid) : describe(order, 'paid');
   }
   if (['cancelled', 'expired'].includes(purchase.status)) {
     await store.update(order.id, { payment_state: 'eq.open', chip_purchase_id: `eq.${purchase.purchaseId}` }, { payment_state: 'closed' });
@@ -166,22 +168,20 @@ Deno.serve(async request => {
   try {
     const { store, chip, ewn, testAccess } = services ??= createServices();
     const access = ewn ?? testAccess!;
-    if (route === 'team-access' && request.method === 'POST') {
+    if (route === 'checkout-mode' && request.method === 'GET') return json({ review });
+    if (route === 'test-session' && request.method === 'POST') {
       if (!testAccess) return fail('not_found', 404);
-      const content = await request.text();
-      if (content.length > 300) return fail('invalid_invite', 403);
-      const { token } = JSON.parse(content);
-      const cookie = await testAccess.authorize(request, token);
-      return cookie ? json({ ok: true }, 200, { 'Set-Cookie': cookie }) : fail('invalid_invite', 403);
+      const cookie = await testAccess.authorize(request);
+      return json({ ok: true }, 200, { 'Set-Cookie': cookie });
     }
     if (route === 'chip-callback' && request.method === 'POST') return await receiveCallback(request, store, chip);
     if (route === 'login' && request.method === 'GET') {
-      if (!ewn) return fail('review_invite_required', 403);
+      if (!ewn) return fail('test_session_required', 401);
       const start = await ewn.begin(returnAfterLogin(url));
       return redirect(start.url, start.cookie);
     }
     if (route === 'callback' && request.method === 'GET') {
-      if (!ewn) return fail('review_invite_required', 403);
+      if (!ewn) return fail('test_session_required', 401);
       try {
         const login = await ewn.finish(request, url.search);
         const to = login.denied ? '/bloomcare/?signin=ineligible#pelan' : login.destination;
@@ -195,7 +195,7 @@ Deno.serve(async request => {
     }
 
     const member = await access.readSession(request);
-    if (!member) return review ? fail('review_invite_required', 403) : fail('sign_in_required', 401);
+    if (!member) return fail(review ? 'test_session_required' : 'sign_in_required', 401);
     if (route === 'session' && request.method === 'GET') {
       const { name, email, phone, address } = member;
       return json({ name, email, phone, address, review });
@@ -215,6 +215,11 @@ Deno.serve(async request => {
       const name = field(body.name, 120);
       const phone = field(body.phone, 32);
       const address = field(body.address, 480);
+      const receiptEmail = review && typeof body.receiptEmail === 'string' ? body.receiptEmail.trim().toLowerCase() : '';
+      if (receiptEmail && (receiptEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receiptEmail))) {
+        return fail('invalid_receipt_email', 400);
+      }
+      const email = receiptEmail || member.email;
       if (typeof id !== 'string' || !uuid.test(id) || !planId(plan) || !name
           || !/^\+?[\d ().-]{7,32}$/.test(phone) || phone.replace(/\D/g, '').length < 7
           || address.length < 10 || body.termsAccepted !== true) {
@@ -223,12 +228,12 @@ Deno.serve(async request => {
       await store.insert({
         id, plan, plan_name: plans[plan].name,
         amount_sen: plans[plan].price * 100, quantity: plans[plan].count,
-        member_id: member.id, name, email: member.email, phone, address,
+        member_id: member.id, name, email, phone, address,
       });
       const order = await store.get(id, member.id);
       if (!order) return fail('order_missing', 404);
       if (order.plan !== plan) return fail('cart_changed', 409);
-      await store.update(order.id, { payment_state: 'eq.draft' }, { name, phone, address });
+      await store.update(order.id, { payment_state: 'eq.draft' }, { name, email, phone, address });
       return json(describe(order));
     }
 
@@ -241,7 +246,7 @@ Deno.serve(async request => {
     if (route === 'status' && request.method === 'GET') {
       const payment = await status(store, chip, order);
       const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
-      return json({ ...payment, delivery, review });
+      return json({ ...payment, delivery, review, testMode: mode === 'test' });
     }
     if (route === 'change-method' && request.method === 'POST') {
       if (order.payment_state !== 'open' || !order.chip_purchase_id) return json(describe(order));
@@ -267,13 +272,21 @@ Deno.serve(async request => {
         }
       }
       if (reservation === 'sold_out') return fail('sold_out', 409);
+      if (reservation === 'test_limit_reached' || reservation === 'receipt_limit_reached') return fail(reservation, 429);
       if (reservation !== 'reserved') return json(await status(store, chip, await store.get(id, member.id) ?? order));
+
+      const reserved = await store.get(id, member.id).catch(async error => {
+        await store.update(id, { payment_state: 'eq.creating' }, { payment_state: 'draft' });
+        throw error;
+      });
+      if (!reserved || reserved.payment_state !== 'creating') return fail('order_changed', 409);
 
       let purchase;
       try {
         purchase = await chip.createPurchase({
-          ...chipOrder(order),
-          email: order.email,
+          ...chipOrder(reserved),
+          email: reserved.email,
+          sendReceipt: reserved.email !== sampleEmail,
           language: body.language === 'en' ? 'en' : 'ms',
           due: Math.floor(Date.now() / 1000) + 1800,
           returnUrl: new URL(`/bloomcare/payment/?order=${id}&chip=return`, siteOrigin).href,

@@ -47,3 +47,7 @@ export function setupLogout(button) {
     }
   });
 }
+
+export function publicReference(id) {
+  return 'BC-' + id.replaceAll('-', '').slice(0, 16).toUpperCase();
+}

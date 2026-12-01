@@ -9,6 +9,11 @@
       "source": "/",
       "destination": "/bloomcare/",
       "permanent": false
+    },
+    {
+      "source": "/bloomcare/team-test/",
+      "destination": "/bloomcare/",
+      "permanent": false
     }
   ],
   "rewrites": [

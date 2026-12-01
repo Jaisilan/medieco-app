@@ -1,5 +1,5 @@
 import { money, plans, totals } from './catalog.js';
-import { api, el, isOrder, isPlan, path, setupLogout } from './commerce.js';
+import { api, el, isOrder, isPlan, path, publicReference, setupLogout } from './commerce.js';
 
 const stage = el('stage');
 const result = el('payment-result');
@@ -105,11 +105,15 @@ async function cart() {
       <input id="recipient-name" name="name" autocomplete="name" maxlength="120" required>
       <label for="recipient-phone">Nombor telefon</label>
       <input id="recipient-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" minlength="7" required>
-      <p class="account-email"><span>E-mel</span> <strong data-no-translate id="member-email"></strong></p>
+      ${member.review ? '' : '<p class="account-email"><span>E-mel</span> <strong data-no-translate id="member-email"></strong></p>'}
       <label for="delivery-address">Alamat penghantaran</label>
       <textarea id="delivery-address" name="address" rows="3" autocomplete="street-address" maxlength="480" minlength="10" required aria-describedby="address-hint"></textarea>
       <p id="address-hint">Sertakan poskod, bandar dan negeri. Perubahan hanya untuk tempahan ini.</p>
-      <p>Pasukan BloomCare akan menghubungi anda untuk mengesahkan saiz dan kandungan kotak.</p>
+      ${member.review ? `
+        <label class="receipt-email-label" for="receipt-email">E-mel untuk resit ujian (pilihan)</label>
+        <input id="receipt-email" name="receiptEmail" type="email" autocomplete="email" maxlength="254" aria-describedby="receipt-email-hint">
+        <p id="receipt-email-hint">Masukkan e-mel anda sendiri untuk meminta resit daripada CHIP.</p>
+      ` : '<p>Pasukan BloomCare akan menghubungi anda untuk mengesahkan saiz dan kandungan kotak.</p>'}
       <fieldset class="payment-methods">
         <legend>Kaedah bayaran</legend>
         <div id="payment-method-options"></div>
@@ -128,7 +132,7 @@ async function cart() {
   form.elements.name.value = member.name;
   form.elements.phone.value = member.phone;
   form.elements.address.value = member.address;
-  el('member-email').textContent = member.email;
+  if (!member.review) el('member-email').textContent = member.email;
   el('reload-payment-methods').addEventListener('click', () => loadPaymentMethods(planId));
   loadPaymentMethods(planId);
 
@@ -151,6 +155,7 @@ async function cart() {
       const order = await api('cart', { body: {
         id, plan: planId, name: form.elements.name.value, phone: form.elements.phone.value,
         address: form.elements.address.value, termsAccepted: form.elements.terms.checked,
+        ...(member.review && { receiptEmail: form.elements.receiptEmail.value }),
       } });
       if (order.state !== 'draft') {
         window.location.assign(path('payment', { order: order.id }));
@@ -165,6 +170,11 @@ async function cart() {
         } else if (error.message === 'sold_out') {
           alert('Had pakej telah dicapai');
           submit.disabled = false;
+        } else if (error.status === 429) {
+          alert(error.message === 'receipt_limit_reached'
+            ? 'Had resit ujian untuk e-mel ini telah dicapai. Kosongkan alamat e-mel atau cuba lagi kemudian.'
+            : 'Had percubaan bayaran ujian telah dicapai. Sila cuba lagi kemudian.');
+          submit.disabled = false;
         } else {
           // Keep the same order if the CHIP purchase may already exist.
           window.location.assign(path('payment', { order: order.id }));
@@ -172,6 +182,7 @@ async function cart() {
       }
     } catch (error) {
       if (error.status === 401) requireLogin('cart', { plan: planId });
+      else if (error.message === 'invalid_receipt_email') alert('Masukkan alamat e-mel yang sah untuk resit ujian.');
       else alert(error.status === 400
         ? 'Semak nama, nombor telefon dan alamat penghantaran anda.'
         : 'Butiran tempahan belum dapat disimpan. Sila cuba lagi.');
@@ -191,10 +202,11 @@ function paymentResult(order, paid) {
   const retry = el('retry-payment');
   el('result-title').textContent = paid ? 'Bayaran selesai' : 'Bayaran gagal';
   el('result-description').textContent = paid
-    ? 'Pasukan BloomCare akan menghubungi anda mengenai saiz dan pilihan kandungan kotak.'
+    ? order.testMode ? 'Bayaran ujian disahkan oleh CHIP. Resit anda tersedia.' : 'Bayaran disahkan oleh CHIP. Resit anda tersedia.'
     : 'CHIP belum menerima bayaran. Anda boleh cuba lagi.';
   link.hidden = !paid;
   retry.hidden = paid;
+  el('result-receipt').hidden = !paid;
   if (paid) link.href = path('order-status', { order: order.id });
   if (!result.open) result.showModal();
 }
@@ -207,15 +219,48 @@ function forgetDraft(order) {
   }
 }
 
+function showReceipt(order) {
+  showPanel(order.testMode ? 'Resit bayaran ujian' : 'Resit bayaran', `
+    <div class="receipt-detail">
+      <p id="receipt-plan" class="plan-name"></p>
+      <dl>
+        <div><dt>Nombor tempahan</dt><dd id="receipt-order" data-no-translate></dd></div>
+        <div id="receipt-date-row"><dt>Tarikh bayaran</dt><dd><time id="receipt-date" data-no-translate></time></dd></div>
+        <div class="due"><dt>Jumlah bayaran</dt><dd id="receipt-amount"></dd></div>
+      </dl>
+      <p id="receipt-email-note" hidden><span>Resit diminta daripada CHIP untuk</span> <strong id="receipt-recipient" data-no-translate></strong></p>
+    </div>
+    <div class="actions">
+      <a class="btn primary" id="view-tracker">Jejak Tempahan</a>
+      <button type="button" id="print-receipt" class="textlink">Cetak resit</button>
+    </div>
+  `);
+  el('receipt-plan').textContent = order.name;
+  el('receipt-order').textContent = publicReference(order.id);
+  el('receipt-amount').textContent = money(order.amount);
+  el('receipt-email-note').hidden = !order.receiptEmail;
+  if (order.receiptEmail) el('receipt-recipient').textContent = order.receiptEmail;
+  const time = el('receipt-date');
+  el('receipt-date-row').hidden = !order.paidAt;
+  if (order.paidAt) {
+    time.dateTime = order.paidAt;
+    const format = () => {
+      time.textContent = new Intl.DateTimeFormat(document.documentElement.lang + '-MY', {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
+      }).format(new Date(order.paidAt));
+    };
+    format();
+    document.addEventListener('bloomcare:language', format);
+  }
+  el('view-tracker').href = path('order-status', { order: order.id });
+  el('print-receipt').addEventListener('click', () => window.print());
+}
+
 async function showPayment(order, returned = false) {
   const status = order.state;
   if (status === 'paid') {
     forgetDraft(order);
-    showPanel('Bayaran selesai', `
-      <p>Tempahan anda telah disahkan.</p>
-      <div class="actions"><a class="btn primary" id="view-tracker">Jejak Tempahan</a></div>
-    `);
-    el('view-tracker').href = path('order-status', { order: order.id });
+    showReceipt(order);
     if (returned) paymentResult(order, true);
     return;
   }

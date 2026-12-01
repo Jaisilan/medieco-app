@@ -30,12 +30,15 @@ If CHIP times out while creating a purchase, the checkout stays in `creating` to
 
 The existing `bloomcare-chip-sandbox` Edge Function remains available for operator tests. Customers use the commerce function and hosted CHIP checkout.
 
-## Private checkout review before AGMO setup
+## Public checkout testing before AGMO setup
 
-An unconfigured checkout can temporarily accept a private invite. Configure
-`BLOOMCARE_REVIEW_INVITE_HASH` as a SHA-256 hex digest of a random hex token
-and `BLOOMCARE_REVIEW_EXPIRES_AT` as the Unix expiry in milliseconds. Share the
-storefront URL `/bloomcare/team-test/#invite=<token>` privately. The review
-session uses sample EWN details and always uses CHIP test credentials. Test
-orders stay out of Medieco fulfilment. Setting `BLOOMCARE_CHECKOUT_MODE`
-disables the review invitation even before it expires.
+Set `BLOOMCARE_PUBLIC_CHECKOUT_TEST=true` with `BLOOMCARE_CHECKOUT_MODE`
+unset to allow anyone on the public storefront to use a browser-scoped
+sample EWN profile. This path uses CHIP test credentials and never creates
+fulfilment orders. Explicitly setting `BLOOMCARE_CHECKOUT_MODE` switches to
+the configured EWN flow.
+
+Testers can enter their own email address in the cart to ask CHIP to email the
+receipt after successful payment. A paid order also has a printable receipt
+on the payment status page. The database caps public test attempts and receipt
+requests separately from live checkout.

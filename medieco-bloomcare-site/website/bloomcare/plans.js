@@ -13,6 +13,7 @@ const resumePayment = params.get('view') === 'payment';
 let selectedPlan;
 let trackingId;
 let restoreMenuFocus = false;
+let publicTest = false;
 
 function destination() {
   if (selectedPlan) return path('cart', { plan: selectedPlan });
@@ -25,10 +26,13 @@ async function continueWithMember() {
   button.disabled = true;
   dialogError.hidden = true;
   try {
-    await api('session');
+    await api('session').catch(async error => {
+      if (error.message !== 'test_session_required') throw error;
+      await api('test-session', { body: {} });
+    });
     window.location.assign(destination());
   } catch (error) {
-    if (error.status === 401) {
+    if (error.status === 401 && error.message === 'sign_in_required') {
       const order = isOrder(trackingId) ? { order: trackingId } : {};
       window.location.assign(selectedPlan
         ? loginPath('cart', { plan: selectedPlan })
@@ -42,6 +46,21 @@ async function continueWithMember() {
   }
 }
 
+function updateMemberDialog(plan) {
+  if (publicTest) {
+    el('member-title').textContent = 'Mod ujian BloomCare';
+    el('member-description').textContent = plan
+      ? 'Teruskan dengan profil EWN contoh untuk mencuba checkout CHIP.'
+      : 'Lihat tempahan ujian dalam pelayar ini.';
+    el('ewn-sign-in').textContent = plan ? 'Teruskan ke troli ujian' : 'Lihat tempahan ujian';
+    return;
+  }
+  el('member-description').textContent = plan
+    ? 'Sahkan keahlian anda untuk membuka troli dengan butiran daripada profil EWN anda.'
+    : resumePayment ? 'Log masuk dengan EWN untuk menyambung bayaran.'
+      : 'Log masuk dengan EWN untuk melihat tempahan BloomCare anda.';
+}
+
 function requestMember(plan, orderId) {
   selectedPlan = plan;
   trackingId = orderId;
@@ -50,10 +69,7 @@ function requestMember(plan, orderId) {
   }
   el('member-plan').textContent = plan ? plans[plan].name : '';
   el('member-plan').hidden = !plan;
-  el('member-description').textContent = plan
-    ? 'Sahkan keahlian anda untuk membuka troli dengan butiran daripada profil EWN anda.'
-    : resumePayment ? 'Log masuk dengan EWN untuk menyambung bayaran.'
-      : 'Log masuk dengan EWN untuk melihat tempahan BloomCare anda.';
+  updateMemberDialog(plan);
   dialogError.hidden = true;
 
   if (!memberDialog.open) memberDialog.showModal();
@@ -101,3 +117,9 @@ if (params.has('signin')) {
     : 'Log masuk EWN tidak berjaya. Sila cuba lagi.';
   notice.hidden = false;
 }
+
+api('checkout-mode').then(({ review }) => {
+  publicTest = review;
+  el('public-test-notice').hidden = !publicTest;
+  if (memberDialog.open) updateMemberDialog(selectedPlan);
+}).catch(() => {});

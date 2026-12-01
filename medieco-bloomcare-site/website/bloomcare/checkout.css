@@ -281,3 +281,16 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
   margin-top: 18px;
 }
 .terms-choice input { accent-color: var(--rose); }
+
+.receipt-email-label { margin-top: 16px; }
+#receipt-recipient, #receipt-order { overflow-wrap: anywhere; white-space: normal; text-align: end; }
+@media print {
+  body[data-stage="payment"]:has(.receipt-detail) :is(.topbar, .nav, .steps, .heading, .summary, .actions, footer) {
+    display: none;
+  }
+  body[data-stage="payment"]:has(.receipt-detail) .checkout-grid { display: block; }
+  body[data-stage="payment"] #stage:has(.receipt-detail) { border: 0; box-shadow: none; }
+}
+
+#delivery-form .payment-method { display: flex; margin-bottom: 0; }
+#delivery-form .payment-method small { font-weight: 400; }

@@ -167,7 +167,7 @@ export function createChipClient({
         ...(order.due && { due: order.due }),
         ...(callback && { success_callback: callback }),
         ...(whitelist && { payment_method_whitelist: whitelist }),
-        send_receipt: !testMode,
+        send_receipt: order.sendReceipt ?? !testMode,
         success_redirect: returnToBloomCare,
         failure_redirect: returnToBloomCare,
         cancel_redirect: returnToBloomCare,

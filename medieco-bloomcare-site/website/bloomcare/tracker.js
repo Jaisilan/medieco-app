@@ -1,4 +1,4 @@
-import { api, el, isOrder, path, setupLogout } from './commerce.js';
+import { api, el, isOrder, path, publicReference, setupLogout } from './commerce.js';
 
 const requestedOrder = new URLSearchParams(window.location.search).get('order');
 const statusLabels = [
@@ -14,10 +14,6 @@ const dates = Object.fromEntries(['ms', 'en'].map((language) => [
 ]));
 
 let currentOrder;
-
-function publicReference(id) {
-  return 'BC-' + id.replaceAll('-', '').slice(0, 16).toUpperCase();
-}
 
 function carrierUrl(value) {
   try {
@@ -51,7 +47,7 @@ function showTimeline(order) {
       item.classList.add('reached');
     }
     if (index === milestone) item.setAttribute('aria-current', 'step');
-    if (index === 0) item.append(el('shipping-note').content.cloneNode(true));
+    if (index === 0 && !order.review) item.append(el('shipping-note').content.cloneNode(true));
     timeline.append(item);
   }
   el('tracking-current').textContent = delivery.order_status === 'cancelled'
@@ -109,6 +105,7 @@ async function render() {
       el('tracking-title').textContent = currentOrder.name;
       el('tracking-ref').textContent = currentOrder.delivery?.order_number ?? publicReference(id);
       showTimeline(currentOrder);
+      el('tracking-receipt').href = path('payment', { order: id });
       el('tracking-order').hidden = false;
     } else {
       el('tracking-empty').hidden = false;
