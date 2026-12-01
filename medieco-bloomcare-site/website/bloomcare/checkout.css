@@ -97,7 +97,7 @@ dd { margin: 0; font-weight: 700; color: var(--navy); white-space: nowrap; }
 .member-details dt { color: var(--muted); }
 .member-details dd { text-align: end; white-space: normal; overflow-wrap: anywhere; }
 #delivery-form { margin-top: 15px; }
-#delivery-form label { display: block; margin-bottom: 7px; color: var(--navy); font-size: 14px; font-weight: 700; }
+#delivery-form > label { display: block; margin-bottom: 7px; color: var(--navy); font-size: 14px; font-weight: 700; }
 #delivery-address {
   display: block;
   width: 100%;
@@ -220,11 +220,12 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
   min-width: 0;
 }
 .payment-methods legend { margin-bottom: 9px; font-weight: 700; color: var(--navy); }
-.payment-methods > div { display: grid; gap: 8px; }
+.payment-methods > div { display: flex; flex-direction: column; gap: 8px; }
 .payment-method {
   display: flex;
   align-items: center;
   gap: 11px;
+  font-size: 14px;
   min-height: 58px;
   padding: 10px 12px;
   border: 1px solid #dddde5;
@@ -240,6 +241,7 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
 .payment-method:has(input:focus-visible) { outline: 2px solid var(--navy); outline-offset: 2px; }
 .payment-method:has(input:disabled) { cursor: default; background: #f8f6f7; }
 .payment-method input { flex: none; margin: 0; width: 18px; height: 18px; accent-color: #b7484c; }
+.payment-method > span { min-width: 0; }
 .payment-method small { display: block; margin-top: 2px; color: #536379; line-height: 1.4; }
 
 .summary-product {
@@ -262,7 +264,7 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
   background: #f8ebe6;
 }
 #delivery-form { margin-top: 16px; }
-#delivery-form input:not([type="checkbox"]) {
+#delivery-form input:is(:not([type]), [type="text"], [type="tel"], [type="email"]) {
   display: block;
   width: 100%;
   margin: 5px 0 12px;
@@ -291,6 +293,3 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
   body[data-stage="payment"]:has(.receipt-detail) .checkout-grid { display: block; }
   body[data-stage="payment"] #stage:has(.receipt-detail) { border: 0; box-shadow: none; }
 }
-
-#delivery-form .payment-method { display: flex; margin-bottom: 0; }
-#delivery-form .payment-method small { font-weight: 400; }
