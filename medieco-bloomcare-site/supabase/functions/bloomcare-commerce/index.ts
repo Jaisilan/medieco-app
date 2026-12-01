@@ -130,6 +130,24 @@ async function status(store: Store, chip: Chip, order: Order) {
   return reconcile(store, order, purchase);
 }
 
+async function continueWithMethod(store: Store, chip: Chip, order: Order, codes: string[]) {
+  if (order.payment_state !== 'open' || !order.chip_purchase_id) return describe(order);
+  const details = { ...chipOrder(order), purchaseId: order.chip_purchase_id };
+  const current = await chip.getPurchase(details);
+
+  const matches = current.allowedMethods.length > 0
+    && current.allowedMethods.every(code => codes.includes(code));
+  if (matches || !changeableChipStatuses.has(current.status)) {
+    return reconcile(store, order, current);
+  }
+
+  // A different method gets a new checkout only once CHIP says the old
+  // purchase is closed. Paid or processing purchases are reconciled first.
+  const cancelled = await chip.cancelPurchase(details);
+  if (changeableChipStatuses.has(cancelled.status)) throw new Error('CHIP did not close the prior purchase');
+  return reconcile(store, order, cancelled);
+}
+
 async function receiveCallback(request: Request, store: Store, chip: Chip) {
   const signature = request.headers.get('x-signature');
   if (!signature) return fail('invalid_signature', 401);
@@ -259,12 +277,13 @@ Deno.serve(async request => {
       return json(await reconcile(store, order, cancelled));
     }
     if (route === 'pay' && request.method === 'POST') {
-      if (order.payment_state !== 'draft') return json(await status(store, chip, order));
       const method = body.method;
       if (!isChipPaymentMethod(method)) return fail('payment_method_required', 400);
+      if (!['open', 'draft'].includes(order.payment_state)) return json(describe(order));
       const methods = await chip.checkoutMethods(order.amount_sen);
       const codes = methods[method];
       if (!codes.length) return fail('method_unavailable', 409);
+      if (order.payment_state === 'open') return json(await continueWithMethod(store, chip, order, codes));
       let reservation = await store.reserve(id);
       if (reservation === 'sold_out') {
         const expired = await store.expiredReservations();
@@ -275,7 +294,10 @@ Deno.serve(async request => {
       }
       if (reservation === 'sold_out') return fail('sold_out', 409);
       if (reservation === 'test_limit_reached' || reservation === 'receipt_limit_reached') return fail(reservation, 429);
-      if (reservation !== 'reserved') return json(await status(store, chip, await store.get(id, member.id) ?? order));
+      if (reservation !== 'reserved') {
+        const current = await store.get(id, member.id) ?? order;
+        return json(await continueWithMethod(store, chip, current, codes));
+      }
 
       const reserved = await store.get(id, member.id).catch(async error => {
         await store.update(id, { payment_state: 'eq.creating' }, { payment_state: 'draft' });

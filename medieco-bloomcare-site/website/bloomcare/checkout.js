@@ -140,10 +140,10 @@ async function cart() {
   try {
     const saved = sessionStorage.getItem(draftKey(planId));
     if (isOrder(saved)) id = saved;
-    sessionStorage.setItem(draftKey(planId), id);
   } catch {
     // Keep the same id for retries in this page if storage is unavailable.
   }
+  rememberDraft(id);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const submit = el('checkout-submit');
@@ -152,17 +152,21 @@ async function cart() {
     submit.disabled = true;
     alert('');
     try {
-      const order = await api('cart', { body: {
-        id, plan: planId, name: form.elements.name.value, phone: form.elements.phone.value,
+      const details = {
+        plan: planId, name: form.elements.name.value, phone: form.elements.phone.value,
         address: form.elements.address.value, termsAccepted: form.elements.terms.checked,
         ...(member.review && { receiptEmail: form.elements.receiptEmail.value }),
-      } });
-      if (order.state !== 'draft') {
-        window.location.assign(path('payment', { order: order.id }));
-        return;
-      }
+      };
+      let order = await api('cart', { body: { id, ...details } });
       try {
-        await openChip(order.id, method);
+        let payment = await requestPayment(order.id, method);
+        if (payment.state === 'closed') {
+          id = crypto.randomUUID();
+          rememberDraft(id);
+          order = await api('cart', { body: { id, ...details } });
+          payment = await requestPayment(order.id, method);
+        }
+        window.location.assign(payment.checkoutUrl ?? path('payment', { order: order.id }));
       } catch (error) {
         if (error.message === 'method_unavailable') {
           await loadPaymentMethods(planId);
@@ -191,10 +195,16 @@ async function cart() {
   });
 }
 
-async function openChip(id, method) {
-  const payment = await api('pay', { body: { id, method, language: document.documentElement.lang } });
-  if (payment.checkoutUrl) window.location.assign(payment.checkoutUrl);
-  else window.location.assign(path('payment', { order: id }));
+function rememberDraft(id) {
+  try {
+    sessionStorage.setItem(draftKey(planId), id);
+  } catch {
+    // The order remains available in this page even without browser storage.
+  }
+}
+
+function requestPayment(id, method) {
+  return api('pay', { body: { id, method, language: document.documentElement.lang } });
 }
 
 function paymentResult(order, paid) {

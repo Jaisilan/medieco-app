@@ -111,9 +111,13 @@ export function createChipClient({
       throw new Error(`CHIP purchase verification failed for ${mismatches.join(', ')}.`);
     }
 
+    /** @type {string[]} */
+    const allowedMethods = Array.isArray(purchase.payment_method_whitelist)
+      ? purchase.payment_method_whitelist.filter(code => typeof code === 'string') : [];
     return {
       purchaseId,
       status: purchase.status,
+      allowedMethods,
       checkoutUrl: purchase.checkout_url ? hostedCheckout(purchase.checkout_url) : undefined,
       paymentMethod: /^[a-z\d_-]{1,60}$/i.test(purchase.transaction_data?.payment_method ?? '')
         ? purchase.transaction_data.payment_method : 'chip',
