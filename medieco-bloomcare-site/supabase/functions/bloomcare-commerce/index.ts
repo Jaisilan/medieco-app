@@ -311,7 +311,8 @@ Deno.serve(async request => {
           ...chipOrder(reserved),
           email: reserved.email,
           sendReceipt: reserved.email !== sampleEmail,
-          language: body.language === 'en' ? 'en' : 'ms',
+          // Use the brand's default when CHIP does not accept the storefront locale.
+          language: body.language === 'en' ? 'en' : undefined,
           due: Math.floor(Date.now() / 1000) + 1800,
           returnUrl: new URL(`/bloomcare/payment/?order=${id}&chip=return`, siteOrigin).href,
         }, codes);
