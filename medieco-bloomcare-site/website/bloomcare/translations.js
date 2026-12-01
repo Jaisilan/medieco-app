@@ -1,4 +1,12 @@
 export default {
+  "Ujian checkout · BloomCare": "Checkout test · BloomCare",
+  "Ujian checkout BloomCare": "BloomCare checkout test",
+  "Akses ujian pasukan": "Team test access",
+  "Menyemak akses ujian…": "Checking test access…",
+  "Buka pautan jemputan penuh untuk mengakses ujian.": "Open the full invitation link to access the test.",
+  "Jemputan ini tidak sah atau telah tamat tempoh.": "This invitation is invalid or has expired.",
+  "Akaun EWN contoh": "Sample EWN account",
+  "Ujian pasukan · Gunakan butiran contoh. Bayaran sebenar tidak dikenakan.": "Team test · Use sample details. No real payment will be collected.",
   "Sambung ke pembayaran": "Continue to checkout",
   "Semak status bayaran CHIP untuk tempahan anda.": "Check the CHIP payment status for your order.",
   "DuitNow QR, FPX, kad debit dan kad kredit tersedia di halaman CHIP.": "DuitNow QR, FPX, debit and credit cards are available on CHIP’s checkout.",

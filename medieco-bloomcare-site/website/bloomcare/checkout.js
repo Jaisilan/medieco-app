@@ -49,9 +49,10 @@ async function cart() {
   }
   const member = await api('session');
   setupLogout(el('sign-out'));
+  el('review-badge').hidden = !member.review;
   showSummary(plans[planId]);
   showPanel('Butiran penghantaran', `
-    <p class="message verified">Keahlian EWN disahkan</p>
+    <p class="message verified">${member.review ? 'Akaun EWN contoh' : 'Keahlian EWN disahkan'}</p>
     <form id="delivery-form">
       <label for="recipient-name">Nama penerima</label>
       <input id="recipient-name" name="name" autocomplete="name" maxlength="120" required>
@@ -220,6 +221,7 @@ async function refreshPayment(returned = false) {
     const order = await api('status', { order: orderId });
     if (!isPlan(order.plan)) throw new Error('Unknown plan');
     if (el('sign-out').hidden) setupLogout(el('sign-out'));
+    el('review-badge').hidden = !order.review;
     showSummary(plans[order.plan], order);
     await showPayment(order, returned);
   } catch (error) {

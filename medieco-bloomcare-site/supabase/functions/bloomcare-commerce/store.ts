@@ -27,7 +27,8 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error(`Order database HTTP ${response.status}`);
-    return response.status === 204 ? null as T : response.json();
+    const data = await response.text();
+    return data ? JSON.parse(data) : null as T;
   }
 
   function where(id: string, memberId?: string) {

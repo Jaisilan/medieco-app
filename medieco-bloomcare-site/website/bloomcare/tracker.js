@@ -100,7 +100,8 @@ async function render() {
   const alert = el('checkout-alert');
   try {
     if (requestedOrder && !isOrder(requestedOrder)) throw Object.assign(new Error(), { status: 404 });
-    const { orders } = await api('orders');
+    const { orders, review } = await api('orders');
+    el('review-badge').hidden = !review;
     setupLogout(el('tracking-sign-out'));
     const id = requestedOrder ?? orders[0]?.id;
     currentOrder = id ? await api('status', { order: id }) : null;

@@ -2,10 +2,16 @@ import { createChipClient, paidChipStatuses } from '../../../server/bloomcare/ch
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createStore } from './store.ts';
+import { createReview } from './review.ts';
+import { reviewExpiresAt, reviewInviteHash } from './review-config.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
-const mode = env('BLOOMCARE_CHECKOUT_MODE');
-const siteOrigin = env('BLOOMCARE_SITE_ORIGIN');
+const configuredMode = env('BLOOMCARE_CHECKOUT_MODE');
+// Setting up EWN and explicitly enabling checkout displaces the review
+// path. A review deployment can only reach CHIP and storage in test mode.
+const review = !configuredMode && /^[a-f\d]{64}$/.test(reviewInviteHash);
+const mode = review ? 'test' : configuredMode;
+const siteOrigin = env('BLOOMCARE_SITE_ORIGIN') || (review ? 'https://medieco-bloomcare.vercel.app' : '');
 const storeUrl = env('SUPABASE_URL');
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -40,7 +46,8 @@ function configPresent() {
     const origin = new URL(siteOrigin);
     return origin.protocol === 'https:' && origin.origin === siteOrigin
       && ['live', 'test'].includes(mode) && Boolean(chipKey) && uuid.test(chipBrand)
-      && Boolean(storeUrl && serviceKey && Object.values(identity).every(Boolean));
+      && Boolean(storeUrl && serviceKey)
+      && (review ? Date.now() < reviewExpiresAt : Object.values(identity).every(Boolean));
   } catch {
     return false;
   }
@@ -56,8 +63,9 @@ function createServices() {
     testMode: mode === 'test',
     successCallback: new URL('/functions/v1/bloomcare-commerce/chip-callback', storeUrl).href,
   });
-  const ewn = createEwn(identity);
-  return { store, chip, ewn };
+  const ewn = review ? null : createEwn(identity);
+  const testAccess = review ? createReview(serviceKey, reviewInviteHash, reviewExpiresAt) : null;
+  return { store, chip, ewn, testAccess };
 }
 
 type Store = ReturnType<typeof createStore>;
@@ -153,13 +161,24 @@ Deno.serve(async request => {
   }
 
   try {
-    const { store, chip, ewn } = services ??= createServices();
+    const { store, chip, ewn, testAccess } = services ??= createServices();
+    const access = ewn ?? testAccess!;
+    if (route === 'team-access' && request.method === 'POST') {
+      if (!testAccess) return fail('not_found', 404);
+      const content = await request.text();
+      if (content.length > 300) return fail('invalid_invite', 403);
+      const { token } = JSON.parse(content);
+      const cookie = await testAccess.authorize(request, token);
+      return cookie ? json({ ok: true }, 200, { 'Set-Cookie': cookie }) : fail('invalid_invite', 403);
+    }
     if (route === 'chip-callback' && request.method === 'POST') return await receiveCallback(request, store, chip);
     if (route === 'login' && request.method === 'GET') {
+      if (!ewn) return fail('review_invite_required', 403);
       const start = await ewn.begin(returnAfterLogin(url));
       return redirect(start.url, start.cookie);
     }
     if (route === 'callback' && request.method === 'GET') {
+      if (!ewn) return fail('review_invite_required', 403);
       try {
         const login = await ewn.finish(request, url.search);
         const to = login.denied ? '/bloomcare/?signin=ineligible#pelan' : login.destination;
@@ -169,18 +188,18 @@ Deno.serve(async request => {
       }
     }
     if (route === 'logout' && request.method === 'POST') {
-      return json({ ok: true }, 200, { 'Set-Cookie': ewn.clearSession() });
+      return json({ ok: true }, 200, { 'Set-Cookie': access.clearSession() });
     }
 
-    const member = await ewn.readSession(request);
-    if (!member) return fail('sign_in_required', 401);
+    const member = await access.readSession(request);
+    if (!member) return review ? fail('review_invite_required', 403) : fail('sign_in_required', 401);
     if (route === 'session' && request.method === 'GET') {
       const { name, email, phone, address } = member;
-      return json({ name, email, phone, address });
+      return json({ name, email, phone, address, review });
     }
     if (route === 'orders' && request.method === 'GET') {
       const list = await store.list(member.id);
-      return json({ orders: list.map(order => describe(order)) });
+      return json({ orders: list.map(order => describe(order)), review });
     }
     if (route === 'cart' && request.method === 'POST') {
       const body = await request.json();
@@ -214,7 +233,7 @@ Deno.serve(async request => {
     if (route === 'status' && request.method === 'GET') {
       const payment = await status(store, chip, order);
       const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
-      return json({ ...payment, delivery });
+      return json({ ...payment, delivery, review });
     }
     if (route === 'pay' && request.method === 'POST') {
       if (order.payment_state !== 'draft') return json(await status(store, chip, order));

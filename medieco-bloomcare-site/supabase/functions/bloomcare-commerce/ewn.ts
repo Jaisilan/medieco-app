@@ -1,12 +1,11 @@
 import * as oidc from 'npm:openid-client@6.9.1';
+import { asBytes, createCookies } from './cookies.ts';
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-const sessionCookie = '__Secure-bloomcare-session';
+const ewnCookie = '__Secure-bloomcare-session';
 const loginCookie = '__Secure-bloomcare-login';
-const cookiePath = '/bloomcare/api';
 
-type Member = {
+export type Member = {
   id: string;
   name: string;
   email: string;
@@ -16,16 +15,12 @@ type Member = {
 
 type Login = { verifier: string; state: string; nonce: string; destination: string };
 
-function asBytes(value: string) {
-  return Uint8Array.from(atob(value), char => char.charCodeAt(0));
-}
-
 export function createEwn({
   issuer, clientId, clientSecret, eligibilityClaim, eligibilityValue, cookieKey, siteOrigin,
 }: Record<string, string>) {
   const raw = asBytes(cookieKey);
   if (raw.length !== 32) throw new Error('Invalid BloomCare session key');
-  const key = crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const { read, issue, clear } = createCookies(crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']));
   const redirectUri = new URL('/bloomcare/api/callback/', siteOrigin);
   let configuration: Promise<oidc.Configuration> | undefined;
 
@@ -37,39 +32,10 @@ export function createEwn({
     return configuration;
   }
 
-  function cookie(name: string, value: string, lifetime: number) {
-    return `${name}=${value}; Path=${cookiePath}; Max-Age=${lifetime}; HttpOnly; Secure; SameSite=Lax`;
-  }
-
-  async function issue(name: string, data: Login | Member, lifetime: number) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const payload = encoder.encode(JSON.stringify({ ...data, expiresAt: Date.now() + lifetime * 1000 }));
-    const buffer = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(name) }, await key, payload);
-    const value = btoa(String.fromCharCode(...iv, ...new Uint8Array(buffer)));
-    return cookie(name, value, lifetime);
-  }
-
-  async function read<T>(request: Request, name: string): Promise<T | null> {
-    const prefix = name + '=';
-    const match = request.headers.get('cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith(prefix));
-    if (!match || match.length > 4096) return null;
-    try {
-      const bytes = asBytes(match.slice(prefix.length));
-      const payload = await crypto.subtle.decrypt({
-        name: 'AES-GCM',
-        iv: bytes.subarray(0, 12),
-        additionalData: encoder.encode(name),
-      }, await key, bytes.subarray(12));
-      const data = JSON.parse(decoder.decode(payload));
-      return data.expiresAt > Date.now() ? data : null;
-    } catch {
-      return null;
-    }
-  }
 
   return {
-    readSession: (request: Request) => read<Member>(request, sessionCookie),
-    clearSession: () => cookie(sessionCookie, '', 0),
+    readSession: (request: Request) => read<Member>(request, ewnCookie),
+    clearSession: () => clear(ewnCookie),
     async begin(destination: string) {
       const config = await getConfiguration();
       const login = { verifier: oidc.randomPKCECodeVerifier(), state: oidc.randomState(), nonce: oidc.randomNonce(), destination };
@@ -105,7 +71,7 @@ export function createEwn({
           || profile.email_verified !== true
           || typeof profile.email !== 'string' || profile.email.length > 254
           || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) {
-        return { destination: login.destination, cookie: cookie(sessionCookie, '', 0), denied: true };
+        return { destination: login.destination, cookie: clear(ewnCookie), denied: true };
       }
 
       const identity = await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify([claims.iss, claims.sub])));
@@ -121,7 +87,7 @@ export function createEwn({
           field(address?.locality, 80), field(address?.region, 80),
         ].filter(Boolean).join(', '),
       };
-      return { destination: login.destination, cookie: await issue(sessionCookie, member, 1800), denied: false };
+      return { destination: login.destination, cookie: await issue(ewnCookie, member, 1800), denied: false };
     },
   };
 }

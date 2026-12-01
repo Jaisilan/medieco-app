@@ -29,3 +29,13 @@ New paid web orders have a `BC-` reference and appear as Confirmed with verified
 If CHIP times out while creating a purchase, the checkout stays in `creating` to avoid a second payable link. Operations can compare the checkout ID to the CHIP purchase Reference. Release the reservation only after confirming there is no payable purchase. The checkout verifies expired open payments with CHIP before freeing a reserved place.
 
 The existing `bloomcare-chip-sandbox` Edge Function remains available for operator tests. Customers use the commerce function and hosted CHIP checkout.
+
+## Private checkout review before AGMO setup
+
+An unconfigured checkout can temporarily accept a private invite. Configure
+`BLOOMCARE_REVIEW_INVITE_HASH` as a SHA-256 hex digest of a random hex token
+and `BLOOMCARE_REVIEW_EXPIRES_AT` as the Unix expiry in milliseconds. Share the
+storefront URL `/bloomcare/team-test/#invite=<token>` privately. The review
+session uses sample EWN details and always uses CHIP test credentials. Test
+orders stay out of Medieco fulfilment. Setting `BLOOMCARE_CHECKOUT_MODE`
+disables the review invitation even before it expires.
