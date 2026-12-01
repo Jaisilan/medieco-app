@@ -176,12 +176,14 @@ Deno.serve(async request => {
     }
     if (route === 'chip-callback' && request.method === 'POST') return await receiveCallback(request, store, chip);
     if (route === 'login' && request.method === 'GET') {
-      if (!ewn) return fail('test_session_required', 401);
-      const start = await ewn.begin(returnAfterLogin(url));
+      const destination = returnAfterLogin(url);
+      // Older storefront tabs can navigate here directly in test mode.
+      if (!ewn) return redirect(new URL(destination, siteOrigin), await testAccess!.authorize(request));
+      const start = await ewn.begin(destination);
       return redirect(start.url, start.cookie);
     }
     if (route === 'callback' && request.method === 'GET') {
-      if (!ewn) return fail('test_session_required', 401);
+      if (!ewn) return redirect(new URL('/bloomcare/#pelan', siteOrigin));
       try {
         const login = await ewn.finish(request, url.search);
         const to = login.denied ? '/bloomcare/?signin=ineligible#pelan' : login.destination;
