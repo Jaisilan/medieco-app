@@ -40,7 +40,30 @@
               </div>
             </div>
 
-            <div class="status-grid">
+            <div v-if="bloomCareStage" class="bloomcare-progress">
+              <p class="paid-label">CHIP payment verified</p>
+              <ol aria-label="BloomCare fulfilment">
+                <li
+                  v-for="(stage, index) in bloomCareStages"
+                  :key="stage.key"
+                  :class="{ complete: index <= bloomCareStageIndex }"
+                  :aria-current="index === bloomCareStageIndex ? 'step' : undefined"
+                >{{ stage.label }}</li>
+              </ol>
+              <p v-if="bloomCareStage.key === 'awaiting_contact'">
+                Call the customer to confirm sizes and box contents.
+              </p>
+              <p v-if="nextBloomCareStage?.key === 'shipped'">
+                Enter the courier and tracking number below before marking this order shipped.
+              </p>
+              <div class="quick-actions">
+                <button v-if="nextBloomCareStage" @click="saveBloomCareStage(nextBloomCareStage.key)" :disabled="saving">
+                  {{ nextBloomCareStage.action }}
+                </button>
+              </div>
+            </div>
+
+            <div v-else class="status-grid">
               <div>
                 <label>Payment Status</label>
                 <select v-model="form.payment_status">
@@ -64,7 +87,7 @@
               </div>
             </div>
 
-            <div class="quick-actions">
+            <div v-if="!bloomCareStage" class="quick-actions">
               <button @click="approvePayment" :disabled="saving || order.payment_status === 'verified'">
                 Approve Payment
               </button>
@@ -124,10 +147,11 @@
             </div>
 
             <a
-              v-if="form.tracking_url"
+              v-if="safeTrackingUrl"
               class="track-btn"
-              :href="form.tracking_url"
+              :href="safeTrackingUrl"
               target="_blank"
+              rel="noopener noreferrer"
             >
               Open Tracking
             </a>
@@ -209,8 +233,11 @@
             </div>
           </section>
 
-          <button class="save-btn" @click="saveOrder" :disabled="saving">
+          <button v-if="!bloomCareStage" class="save-btn" @click="saveOrder" :disabled="saving">
             {{ saving ? 'Saving...' : 'Save Order' }}
+          </button>
+          <button v-else-if="canEditBloomCareTracking" class="save-btn" @click="saveBloomCareStage(bloomCareStage.key)" :disabled="saving">
+            {{ saving ? 'Saving...' : 'Save tracking details' }}
           </button>
         </aside>
       </section>
@@ -219,7 +246,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AdminLayout from '../components/AdminLayout.vue'
 import { supabase } from '../lib/supabase'
@@ -239,9 +266,29 @@ const form = reactive({
   tracking_url: '',
 })
 
-onMounted(async () => {
-  await loadOrder()
+const bloomCareStages = [
+  { key: 'awaiting_contact', label: 'Awaiting contact' },
+  { key: 'contacted', label: 'Details confirmed', action: 'Confirm customer details' },
+  { key: 'packing', label: 'Packing', action: 'Start packing' },
+  { key: 'packed', label: 'Packed', action: 'Mark packed' },
+  { key: 'shipped', label: 'Shipped', action: 'Mark shipped' },
+  { key: 'delivered', label: 'Delivered', action: 'Mark delivered' },
+]
+const bloomCareStageIndex = computed(() => bloomCareStages.findIndex(stage => stage.key === order.value?.bloomcare_fulfilment_stage))
+const bloomCareStage = computed(() => bloomCareStages[bloomCareStageIndex.value])
+const nextBloomCareStage = computed(() => bloomCareStage.value && bloomCareStages[bloomCareStageIndex.value + 1])
+const canEditBloomCareTracking = computed(() => ['shipped', 'delivered'].includes(bloomCareStage.value?.key))
+const safeTrackingUrl = computed(() => {
+  try {
+    const url = new URL(form.tracking_url)
+    const allowed = url.protocol === 'https:' || (!bloomCareStage.value && url.protocol === 'http:')
+    return allowed && !url.username && !url.password ? url.href : ''
+  } catch {
+    return ''
+  }
 })
+
+watch(() => route.params.id, loadOrder, { immediate: true })
 
 async function loadOrder() {
   loading.value = true
@@ -298,6 +345,31 @@ function syncForm() {
   form.courier_name = order.value?.courier_name || ''
   form.tracking_number = order.value?.tracking_number || ''
   form.tracking_url = order.value?.tracking_url || ''
+}
+
+async function saveBloomCareStage(stage) {
+  const expectedStage = bloomCareStage.value?.key
+  if (!expectedStage || saving.value) return
+
+  saving.value = true
+  try {
+    const { error } = await supabase.rpc('bloomcare_update_fulfilment', {
+      order_id: order.value.id,
+      expected_stage: expectedStage,
+      target_stage: stage,
+      courier: form.courier_name,
+      tracking_code: form.tracking_number,
+      courier_url: form.tracking_url,
+    })
+    if (error) throw error
+    showToast({ type: 'success', title: 'BloomCare order updated', message: 'The update is visible in Semak Tempahan.' })
+    await loadOrder()
+  } catch (error) {
+    showToast({ type: 'error', title: 'Could not update BloomCare order', message: error.message })
+    if (error.code === '40001') await loadOrder()
+  } finally {
+    saving.value = false
+  }
 }
 
 async function approvePayment() {
@@ -637,6 +709,13 @@ function formatStatus(value) {
 </script>
 
 <style scoped>
+.bloomcare-progress { margin-top: 18px; }
+.bloomcare-progress .paid-label { color: #236044; font-weight: 700; }
+.bloomcare-progress ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+.bloomcare-progress li { border: 1px solid #dbe2ea; border-radius: 8px; padding: 5px 9px; color: #455269; }
+.bloomcare-progress li.complete { background: #eef7f2; color: #235d42; }
+.bloomcare-progress li[aria-current] { border-color: #236044; font-weight: 700; }
+
 .order-detail-page {
   display: grid;
   gap: 22px;

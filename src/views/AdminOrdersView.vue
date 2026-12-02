@@ -127,7 +127,7 @@
 
                 <td>
                   <span class="pill neutral">
-                    {{ formatStatus(order.order_status) }}
+                    {{ formatStatus(order.bloomcare_fulfilment_stage || order.order_status) }}
                   </span>
                 </td>
 
@@ -219,6 +219,7 @@ async function loadOrders() {
       total_amount,
       payment_status,
       order_status,
+      bloomcare_fulfilment_stage,
       inventory_deducted,
       affiliate_commission_created,
       tracking_number,
