@@ -57,7 +57,7 @@
                 Enter the courier and tracking number below before marking this order shipped.
               </p>
               <div class="quick-actions">
-                <button v-if="nextBloomCareStage" @click="saveBloomCareStage(nextBloomCareStage.key)" :disabled="saving">
+                <button v-if="nextBloomCareStage && nextBloomCareStage.key !== 'contacted'" @click="saveBloomCareStage(nextBloomCareStage.key)" :disabled="saving">
                   {{ nextBloomCareStage.action }}
                 </button>
               </div>
@@ -124,6 +124,49 @@
 
               <strong>RM{{ money(item.total_price) }}</strong>
             </div>
+          </section>
+
+          <section v-if="bloomCareStage" class="panel">
+            <h2>Customer call and box details</h2>
+            <ul class="box-contents" aria-label="Standard monthly box contents">
+              <li v-for="item in boxContents" :key="item.name">{{ item.quantity }} × {{ item.name }}</li>
+            </ul>
+            <form class="form-grid" @submit.prevent="saveBloomCareConfirmation">
+              <div>
+                <label for="bloomcare-recipient">Delivery recipient</label>
+                <input id="bloomcare-recipient" v-model.trim="confirmation.recipient" maxlength="120" required />
+              </div>
+              <div>
+                <label for="bloomcare-phone">Contact number</label>
+                <input id="bloomcare-phone" v-model.trim="confirmation.phone" type="tel" minlength="7" maxlength="32" required />
+              </div>
+              <div class="full">
+                <label for="bloomcare-address">Delivery address</label>
+                <textarea id="bloomcare-address" v-model.trim="confirmation.address" rows="2" minlength="10" maxlength="480" required></textarea>
+              </div>
+              <div class="full">
+                <label for="bloomcare-pad-size">Sanitary pad size</label>
+                <input id="bloomcare-pad-size" v-model.trim="confirmation.pad_size" maxlength="100" />
+                <small v-if="bloomCareStage.key === 'awaiting_contact'">Required to confirm customer details.</small>
+              </div>
+              <div class="full">
+                <label for="bloomcare-choices">Box choices or substitutions</label>
+                <textarea id="bloomcare-choices" v-model.trim="confirmation.box_choices" rows="2" maxlength="800"></textarea>
+              </div>
+              <div class="full">
+                <label for="bloomcare-call-notes">Staff call notes</label>
+                <textarea id="bloomcare-call-notes" v-model.trim="confirmation.call_notes" rows="2" maxlength="1200"></textarea>
+              </div>
+              <div class="full quick-actions">
+                <button type="submit" value="save" :disabled="saving">Save details</button>
+                <button
+                  v-if="bloomCareStage.key === 'awaiting_contact'"
+                  type="submit"
+                  value="confirm"
+                  :disabled="saving || !confirmation.pad_size"
+                >Confirm customer details</button>
+              </div>
+            </form>
           </section>
 
           <section class="panel">
@@ -251,6 +294,7 @@ import { useRoute } from 'vue-router'
 import AdminLayout from '../components/AdminLayout.vue'
 import { supabase } from '../lib/supabase'
 import { showToast } from '../stores/toast'
+import { boxContents } from '../../medieco-bloomcare-site/website/bloomcare/catalog.js'
 
 const route = useRoute()
 
@@ -264,6 +308,15 @@ const form = reactive({
   courier_name: '',
   tracking_number: '',
   tracking_url: '',
+})
+
+const confirmation = reactive({
+  recipient: '',
+  phone: '',
+  address: '',
+  pad_size: '',
+  box_choices: '',
+  call_notes: '',
 })
 
 const bloomCareStages = [
@@ -345,6 +398,40 @@ function syncForm() {
   form.courier_name = order.value?.courier_name || ''
   form.tracking_number = order.value?.tracking_number || ''
   form.tracking_url = order.value?.tracking_url || ''
+  const delivery = order.value?.customers
+  const details = order.value?.bloomcare_confirmation
+  confirmation.recipient = delivery?.full_name || ''
+  confirmation.phone = delivery?.phone || ''
+  confirmation.address = delivery?.address_line_1 || ''
+  confirmation.pad_size = details?.pad_size || ''
+  confirmation.box_choices = details?.box_choices || ''
+  confirmation.call_notes = details?.call_notes || ''
+}
+
+async function saveBloomCareConfirmation(event) {
+  if (!bloomCareStage.value || saving.value) return
+
+  const confirm = event.submitter?.value === 'confirm'
+  saving.value = true
+  try {
+    const { error } = await supabase.rpc('bloomcare_save_confirmation', {
+      order_id: order.value.id,
+      expected_updated_at: order.value.updated_at,
+      details: { ...confirmation },
+      confirm_details: confirm,
+    })
+    if (error) throw error
+    showToast({
+      type: 'success',
+      title: confirm ? 'Customer details confirmed' : 'Customer details saved',
+      message: confirm ? 'The order is ready for packing.' : 'The order now has the latest call and delivery details.',
+    })
+    await loadOrder()
+  } catch (error) {
+    showToast({ type: 'error', title: 'Could not save customer details', message: error.message })
+  } finally {
+    saving.value = false
+  }
 }
 
 async function saveBloomCareStage(stage) {
@@ -709,6 +796,10 @@ function formatStatus(value) {
 </script>
 
 <style scoped>
+.box-contents { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 16px; padding-left: 18px; color: #455269; font-size: 13px; }
+.form-grid textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; resize: vertical; }
+.form-grid small { display: block; margin-top: 4px; color: #536379; }
+
 .bloomcare-progress { margin-top: 18px; }
 .bloomcare-progress .paid-label { color: #236044; font-weight: 700; }
 .bloomcare-progress ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
