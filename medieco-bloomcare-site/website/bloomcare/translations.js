@@ -1,4 +1,6 @@
 export default {
+  "Sedang dibungkus": "Packing",
+  "Menunggu panggilan BloomCare": "Awaiting BloomCare call",
   "Checkout dalam mod ujian. Bayaran sebenar tidak dikenakan.": "Checkout is in test mode. No real payment is collected.",
   "Mod ujian BloomCare": "BloomCare test mode",
   "Teruskan dengan profil EWN contoh untuk mencuba checkout CHIP.": "Continue with a sample EWN profile to try CHIP checkout.",

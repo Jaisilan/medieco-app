@@ -87,9 +87,9 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
     async delivery(id: string) {
       const filters = {
         id: `eq.${id}`,
-        select: 'order_number,order_status,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',
+        select: 'order_number,order_status,bloomcare_fulfilment_stage,bloomcare_fulfilment_times,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',
       };
-      return (await request<Record<string, string | null>[]>('orders', filters))[0];
+      return (await request<Array<Record<string, string | Record<string, string> | null>>>('orders', filters))[0];
     },
   };
 }

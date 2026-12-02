@@ -1,11 +1,14 @@
 import { api, el, isOrder, path, publicReference, setupLogout } from './commerce.js';
 
 const requestedOrder = new URLSearchParams(window.location.search).get('order');
-const statusLabels = [
-  'Bayaran selesai',
-  'Butiran disahkan dan sedang dibungkus',
-  'Dalam penghantaran',
-  'Penghantaran selesai',
+const milestones = [
+  ['paid', 'Bayaran selesai'],
+  ['awaiting_contact', 'Menunggu panggilan BloomCare'],
+  ['contacted', 'Butiran disahkan'],
+  ['packing', 'Sedang dibungkus'],
+  ['packed', 'Dibungkus'],
+  ['shipped', 'Dalam penghantaran'],
+  ['delivered', 'Penghantaran selesai'],
 ];
 const dates = Object.fromEntries(['ms', 'en'].map((language) => [
   language, new Intl.DateTimeFormat(`${language}-MY`, {
@@ -26,18 +29,24 @@ function carrierUrl(value) {
 
 function showTimeline(order) {
   const delivery = order.delivery ?? {};
-  const courier = delivery.tracking_number;
-  const milestone = delivery.order_status === 'delivered' ? 3 :
-    courier || delivery.shipped_at ? 2 : delivery.order_status === 'processing' ? 1 : 0;
+  const stage = delivery.bloomcare_fulfilment_stage ?? (
+    !order.delivery ? 'paid' : delivery.order_status === 'delivered' ? 'delivered' :
+      delivery.tracking_number || delivery.shipped_at ? 'shipped' :
+        delivery.order_status === 'processing' ? 'packing' : 'awaiting_contact'
+  );
+  const current = Math.max(0, milestones.findIndex(([key]) => key === stage));
+  const eventDates = { ...delivery.bloomcare_fulfilment_times, paid: order.paidAt,
+    shipped: delivery.shipped_at, delivered: delivery.delivered_at };
+  const courier = ['shipped', 'delivered'].includes(stage) ? delivery.tracking_number : null;
   const timeline = el('tracking-steps');
   timeline.replaceChildren();
-  for (const [index, label] of statusLabels.entries()) {
+  for (const [index, [key, label]] of milestones.entries()) {
     const item = document.createElement('li');
     const heading = document.createElement('h3');
-    const date = [order.paidAt, null, delivery.shipped_at, delivery.delivered_at][index];
+    const date = eventDates[key];
     heading.textContent = label;
     item.append(heading);
-    if (index <= milestone) {
+    if (index <= current) {
       if (date) {
         const time = document.createElement('time');
         time.dateTime = date;
@@ -46,12 +55,12 @@ function showTimeline(order) {
       }
       item.classList.add('reached');
     }
-    if (index === milestone) item.setAttribute('aria-current', 'step');
+    if (index === current) item.setAttribute('aria-current', 'step');
     if (index === 0 && !order.review) item.append(el('shipping-note').content.cloneNode(true));
     timeline.append(item);
   }
   el('tracking-current').textContent = delivery.order_status === 'cancelled'
-    ? 'Tempahan dibatalkan' : statusLabels[milestone];
+    ? 'Tempahan dibatalkan' : milestones[current][1];
   el('tracking-number').hidden = !courier;
   const reference = el('courier-reference');
   reference.textContent = [delivery.courier_name, courier].filter(Boolean).join(' · ');
