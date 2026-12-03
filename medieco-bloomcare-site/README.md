@@ -5,13 +5,13 @@ The storefront lives under `website/bloomcare/`. The buying flow is EWN sign-in,
 ## Deploy
 
 1. Apply the migration in `supabase/migrations/` to `medieco-core` (`glbgrkalikmhnzmejvhi`). Deploy `bloomcare-commerce` with the files it imports from `server/bloomcare/` and `website/bloomcare/`. The function validates EWN sessions and CHIP callback signatures, so Supabase gateway JWT enforcement is disabled for this function.
-2. The Vercel root directory is `medieco-bloomcare-site/website`. The rewrites in `vercel.json` keep calls to the commerce function same-origin. The existing domain is `https://medieco-bloomcare.vercel.app`.
-3. Register the exact redirect URI `https://medieco-bloomcare.vercel.app/bloomcare/api/callback/` with AGMO. The current adapter expects OIDC discovery, authorization code with S256 PKCE, and UserInfo with a verified email, membership eligibility claim, and any available name, phone and address. Match the adapter to AGMO’s contract before accepting orders. If the identity provider does not expose contact fields, customers can complete them in the cart.
+2. The Vercel root directory is `medieco-bloomcare-site/website`. The rewrites in `vercel.json` keep calls to the commerce function same-origin. The Vercel review address is `https://medieco-bloomcare.vercel.app`. The public storefront is `https://medieco.my/bloomcare/`, served on Hostinger from the same static files. Hostinger forwards `/bloomcare/api/<action>/` to `bloomcare/api.php` from `hosting/hostinger/`.
+3. Register the exact redirect URI `https://medieco.my/bloomcare/api/callback/` with AGMO. The current adapter expects OIDC discovery, authorization code with S256 PKCE, and UserInfo with a verified email, membership eligibility claim, and any available name, phone and address. Match the adapter to AGMO’s contract before accepting orders. If the identity provider does not expose contact fields, customers can complete them in the cart.
 4. Configure Edge Function secrets in Supabase. Use the dashboard’s secret manager for credentials and a generated, base64-encoded 32-byte key for the session cookie.
 
 | Setting | Purpose |
 | --- | --- |
-| `BLOOMCARE_SITE_ORIGIN` | Exact storefront origin, without a trailing slash |
+| `BLOOMCARE_SITE_ORIGIN` | Canonical storefront origin, `https://medieco.my` |
 | `BLOOMCARE_SESSION_KEY` | Session and OIDC transaction cookie encryption |
 | `BLOOMCARE_EWN_ISSUER` | AGMO OIDC issuer |
 | `BLOOMCARE_EWN_CLIENT_ID`, `BLOOMCARE_EWN_CLIENT_SECRET` | AGMO client credentials |

@@ -41,7 +41,7 @@ export async function loadUser() {
       'Your account has been suspended. Please contact Medieco support.'
     )
 
-    window.location.replace('/landing')
+    window.location.replace('/app/landing')
     return null
   }
 
@@ -100,5 +100,5 @@ export async function signOut() {
 
   window.history.pushState(null, '', '/landing')
 
-  window.location.replace('/landing')
+  window.location.replace('/app/landing')
 }

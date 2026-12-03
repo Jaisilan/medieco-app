@@ -11,7 +11,10 @@ const configuredMode = env('BLOOMCARE_CHECKOUT_MODE');
 // path. A review deployment can only reach CHIP and storage in test mode.
 const review = !configuredMode && publicCheckoutTest;
 const mode = review ? 'test' : configuredMode;
-const siteOrigin = env('BLOOMCARE_SITE_ORIGIN') || (review ? 'https://medieco-bloomcare.vercel.app' : '');
+const mediecoOrigin = 'https://medieco.my';
+const reviewOrigin = 'https://medieco-bloomcare.vercel.app';
+const configuredOrigin = env('BLOOMCARE_SITE_ORIGIN');
+const siteOrigin = configuredOrigin && configuredOrigin !== reviewOrigin ? configuredOrigin : mediecoOrigin;
 const storeUrl = env('SUPABASE_URL');
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -175,11 +178,18 @@ function returnAfterLogin(url: URL) {
   return '/bloomcare/#pelan';
 }
 
+function storefrontOrigin(request: Request) {
+  if (!review) return siteOrigin;
+  return request.headers.get('x-bloomcare-site-origin') === mediecoOrigin ? mediecoOrigin : reviewOrigin;
+}
+
 Deno.serve(async request => {
   const url = new URL(request.url);
   const route = url.pathname.split('/').filter(Boolean).at(-1);
+  // Keep each sandbox session and return URL on the hostname the shopper chose.
+  const requestOrigin = storefrontOrigin(request);
   if (!configPresent()) return fail('checkout_unavailable', 503);
-  if (request.method === 'POST' && route !== 'chip-callback' && request.headers.get('origin') !== siteOrigin) {
+  if (request.method === 'POST' && route !== 'chip-callback' && request.headers.get('origin') !== requestOrigin) {
     return fail('origin_not_allowed', 403);
   }
 
@@ -196,18 +206,18 @@ Deno.serve(async request => {
     if (route === 'login' && request.method === 'GET') {
       const destination = returnAfterLogin(url);
       // Older storefront tabs can navigate here directly in test mode.
-      if (!ewn) return redirect(new URL(destination, siteOrigin), await testAccess!.authorize(request));
+      if (!ewn) return redirect(new URL(destination, requestOrigin), await testAccess!.authorize(request));
       const start = await ewn.begin(destination);
       return redirect(start.url, start.cookie);
     }
     if (route === 'callback' && request.method === 'GET') {
-      if (!ewn) return redirect(new URL('/bloomcare/#pelan', siteOrigin));
+      if (!ewn) return redirect(new URL('/bloomcare/#pelan', requestOrigin));
       try {
         const login = await ewn.finish(request, url.search);
         const to = login.denied ? '/bloomcare/?signin=ineligible#pelan' : login.destination;
-        return redirect(new URL(to, siteOrigin), login.cookie);
+        return redirect(new URL(to, requestOrigin), login.cookie);
       } catch {
-        return redirect(new URL('/bloomcare/?signin=failed#pelan', siteOrigin));
+        return redirect(new URL('/bloomcare/?signin=failed#pelan', requestOrigin));
       }
     }
     if (route === 'logout' && request.method === 'POST') {
@@ -314,7 +324,7 @@ Deno.serve(async request => {
           // Use the brand's default when CHIP does not accept the storefront locale.
           language: body.language === 'en' ? 'en' : undefined,
           due: Math.floor(Date.now() / 1000) + 1800,
-          returnUrl: new URL(`/bloomcare/payment/?order=${id}&chip=return`, siteOrigin).href,
+          returnUrl: new URL(`/bloomcare/payment/?order=${id}&chip=return`, requestOrigin).href,
         }, codes);
       } catch (error) {
         // An unknown creation result must be reconciled before another
