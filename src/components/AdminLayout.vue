@@ -178,7 +178,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '../lib/supabase'
 import { profile } from '../stores/auth'
@@ -197,8 +197,23 @@ const searching = ref(false)
 const hasSearched = ref(false)
 const searchResults = ref([])
 
-onMounted(async () => {
-  await loadNotifications()
+let notificationTimer
+let notificationRequest = 0
+function refreshNotifications() {
+  if (document.visibilityState === 'visible' && !notificationsLoading.value) {
+    loadNotifications({ quiet: true })
+  }
+}
+
+onMounted(() => {
+  loadNotifications()
+  notificationTimer = window.setInterval(refreshNotifications, 20000)
+  document.addEventListener('visibilitychange', refreshNotifications)
+})
+
+onUnmounted(() => {
+  window.clearInterval(notificationTimer)
+  document.removeEventListener('visibilitychange', refreshNotifications)
 })
 
 const initials = computed(() => {
@@ -363,14 +378,19 @@ function openSearchResult(result) {
   router.push(result.path)
 }
 
-async function loadNotifications() {
-  notificationsLoading.value = true
+watch(() => profile.value?.id, () => loadNotifications())
 
-  const { data, error } = await supabase
-    .from('notifications')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(15)
+async function loadNotifications({ quiet = false } = {}) {
+  const request = ++notificationRequest
+  if (!quiet) notificationsLoading.value = true
+
+  const query = supabase.from('notifications').select('*')
+  const userId = profile.value?.id
+  if (userId) query.or(`user_id.is.null,user_id.eq.${userId}`)
+  else query.is('user_id', null)
+
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(15)
+  if (request !== notificationRequest) return
 
   if (error) {
     console.error(error)
@@ -419,6 +439,11 @@ async function openNotification(item) {
   }
 
   showNotifications.value = false
+
+  if (item.type === 'bloomcare_paid' && item.related_order_id) {
+    router.push({ name: 'admin-order-detail', params: { id: item.related_order_id } })
+    return
+  }
 
   if (item.type === 'order' || item.type === 'payment') {
     router.push('/admin/orders')
