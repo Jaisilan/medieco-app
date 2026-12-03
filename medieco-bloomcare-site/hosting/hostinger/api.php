@@ -31,7 +31,6 @@ $routes = [
     'orders' => 'GET',
     'methods' => 'GET',
     'status' => 'GET',
-    'test-session' => 'POST',
     'logout' => 'POST',
     'cart' => 'POST',
     'change-method' => 'POST',
@@ -64,7 +63,7 @@ if ($method === 'POST') {
 $cookies = [];
 foreach (explode(';', $_SERVER['HTTP_COOKIE'] ?? '') as $cookie) {
     $cookie = trim($cookie);
-    if (preg_match('~^__Secure-bloomcare-(review|login|session)=[A-Za-z0-9+/=]{1,4096}$~D', $cookie)) {
+    if (preg_match('~^__Secure-bloomcare-(login|session)=[A-Za-z0-9+/=]{1,4096}$~D', $cookie)) {
         $cookies[] = $cookie;
     }
 }

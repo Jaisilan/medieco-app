@@ -68,7 +68,7 @@ function showTimeline(order) {
       item.classList.add('reached');
     }
     if (index === current) item.setAttribute('aria-current', 'step');
-    if (index === 0 && !order.review) item.append(el('shipping-note').content.cloneNode(true));
+    if (index === 0) item.append(el('shipping-note').content.cloneNode(true));
     timeline.append(item);
   }
   const annualComplete = monthly && delivery.shipments.every(shipment => shipment.status === 'delivered');
@@ -181,8 +181,7 @@ async function render() {
   const alert = el('checkout-alert');
   try {
     if (requestedOrder && !isOrder(requestedOrder)) throw Object.assign(new Error(), { status: 404 });
-    const { orders, review } = await api('orders');
-    el('review-badge').hidden = !review;
+    const { orders } = await api('orders');
     setupLogout(el('tracking-sign-out'));
     const id = requestedOrder ?? orders[0]?.id;
     currentOrder = id ? await api('status', { order: id }) : null;
@@ -202,8 +201,11 @@ async function render() {
       const query = { view: 'orders', ...(requestedOrder && { order: requestedOrder }) };
       window.location.replace(path('', query));
     } else {
-      alert.textContent = error.status === 404 ? 'Tempahan tidak ditemui.'
-        : 'Tempahan tidak dapat dimuatkan. Sila cuba lagi.';
+      const messages = {
+        404: 'Tempahan tidak ditemui.',
+        503: 'Tempahan dalam talian belum dibuka. Sila semak semula nanti.',
+      };
+      alert.textContent = messages[error.status] ?? 'Tempahan tidak dapat dimuatkan. Sila cuba lagi.';
     }
   }
 }

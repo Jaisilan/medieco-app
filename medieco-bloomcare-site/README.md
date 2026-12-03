@@ -30,15 +30,9 @@ If CHIP times out while creating a purchase, the checkout stays in `creating` to
 
 The existing `bloomcare-chip-sandbox` Edge Function remains available for operator tests. Customers use the commerce function and hosted CHIP checkout.
 
-## Public checkout testing before AGMO setup
+## Before launch
 
-Set `BLOOMCARE_PUBLIC_CHECKOUT_TEST=true` with `BLOOMCARE_CHECKOUT_MODE`
-unset to allow anyone on the public storefront to use a browser-scoped
-sample EWN profile. This path uses CHIP test credentials and never creates
-fulfilment orders. Explicitly setting `BLOOMCARE_CHECKOUT_MODE` switches to
-the configured EWN flow.
-
-Testers can enter their own email address in the cart to ask CHIP to email the
-receipt after successful payment. A paid order also has a printable receipt
-on the payment status page. The database caps public test attempts and receipt
-requests separately from live checkout.
+The public storefront shows the three plans while ordering is closed. Configure
+AGMO's integration and the CHIP environment before enabling checkout. The
+storefront requires a verified EWN session in either payment environment.
+Use the operator sandbox for CHIP-only testing.

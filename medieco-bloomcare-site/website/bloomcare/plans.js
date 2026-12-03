@@ -13,7 +13,8 @@ const resumePayment = params.get('view') === 'payment';
 let selectedPlan;
 let trackingId;
 let restoreMenuFocus = false;
-let publicTest = false;
+let checkoutAvailable;
+const unavailableMessage = 'Tempahan dalam talian belum dibuka. Sila semak semula nanti.';
 
 function destination() {
   if (selectedPlan) return path('cart', { plan: selectedPlan });
@@ -26,10 +27,7 @@ async function continueWithMember() {
   button.disabled = true;
   dialogError.hidden = true;
   try {
-    await api('session').catch(async error => {
-      if (error.message !== 'test_session_required') throw error;
-      await api('test-session', { body: {} });
-    });
+    await api('session');
     window.location.assign(destination());
   } catch (error) {
     if (error.status === 401 && error.message === 'sign_in_required') {
@@ -47,12 +45,12 @@ async function continueWithMember() {
 }
 
 function updateMemberDialog(plan) {
-  if (publicTest) {
-    el('member-title').textContent = 'Mod ujian BloomCare';
-    el('member-description').textContent = plan
-      ? 'Teruskan dengan profil EWN contoh untuk mencuba checkout CHIP.'
-      : 'Lihat tempahan ujian dalam pelayar ini.';
-    el('ewn-sign-in').textContent = plan ? 'Teruskan ke troli ujian' : 'Lihat tempahan ujian';
+  const signIn = el('ewn-sign-in');
+  signIn.hidden = checkoutAvailable === false;
+  signIn.disabled = checkoutAvailable !== true;
+  el('member-title').textContent = checkoutAvailable === false ? 'Tempahan BloomCare' : 'Log masuk dengan EWN';
+  if (checkoutAvailable === false) {
+    el('member-description').textContent = unavailableMessage;
     return;
   }
   el('member-description').textContent = plan
@@ -112,14 +110,23 @@ else if (Object.hasOwn(plans, requestedPlan)) requestMember(requestedPlan);
 
 if (params.has('signin')) {
   const notice = el('sign-in-notice');
-  notice.textContent = params.get('signin') === 'ineligible'
-    ? 'Keahlian EWN anda belum layak untuk membuat tempahan BloomCare.'
-    : 'Log masuk EWN tidak berjaya. Sila cuba lagi.';
+  const status = params.get('signin');
+  const messages = {
+    ineligible: 'Keahlian EWN anda belum layak untuk membuat tempahan BloomCare.',
+    unavailable: unavailableMessage,
+  };
+  notice.textContent = Object.hasOwn(messages, status)
+    ? messages[status] : 'Log masuk EWN tidak berjaya. Sila cuba lagi.';
   notice.hidden = false;
 }
 
-api('checkout-mode').then(({ review }) => {
-  publicTest = review;
-  el('public-test-notice').hidden = !publicTest;
+async function checkCheckoutAvailability() {
+  try {
+    checkoutAvailable = (await api('checkout-mode')).available === true;
+  } catch {
+    checkoutAvailable = false;
+  }
   if (memberDialog.open) updateMemberDialog(selectedPlan);
-}).catch(() => {});
+}
+
+checkCheckoutAvailability();
