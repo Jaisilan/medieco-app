@@ -5,9 +5,9 @@
   # Send BloomCare API calls to the same-origin bridge before the app fallback.
   RewriteRule ^bloomcare/api/ /bloomcare/api.php [L]
 
-  # Serve the customer app separately on deployments that install its shell.
+  # Serve the customer app and staff portal on deployments that install their shell.
   RewriteCond %{DOCUMENT_ROOT}/app-shell.html -f
-  RewriteRule ^app(?:/|$) /app-shell.html [L]
+  RewriteRule ^(?:app|admin)(?:/|$) /app-shell.html [L]
 
   # Allow existing assets and files to load normally.
   RewriteCond %{REQUEST_FILENAME} -f [OR]
