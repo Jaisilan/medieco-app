@@ -42,25 +42,8 @@
 
             <div v-if="bloomCareStage" class="bloomcare-progress">
               <p class="paid-label">CHIP payment verified</p>
-              <ol aria-label="BloomCare fulfilment">
-                <li
-                  v-for="(stage, index) in bloomCareStages"
-                  :key="stage.key"
-                  :class="{ complete: index <= bloomCareStageIndex }"
-                  :aria-current="index === bloomCareStageIndex ? 'step' : undefined"
-                >{{ stage.label }}</li>
-              </ol>
-              <p v-if="bloomCareStage.key === 'awaiting_contact'">
-                Call the customer to confirm sizes and box contents.
-              </p>
-              <p v-if="nextBloomCareStage?.key === 'shipped'">
-                Enter the courier and tracking number below before marking this order shipped.
-              </p>
-              <div class="quick-actions">
-                <button v-if="nextBloomCareStage && nextBloomCareStage.key !== 'contacted'" @click="saveBloomCareStage(nextBloomCareStage.key)" :disabled="saving">
-                  {{ nextBloomCareStage.action }}
-                </button>
-              </div>
+              <p v-if="bloomCareStage === 'awaiting_contact'">Call the customer to confirm sizes and box contents.</p>
+              <p v-else>Customer details confirmed</p>
             </div>
 
             <div v-else class="status-grid">
@@ -147,7 +130,7 @@
               <div class="full">
                 <label for="bloomcare-pad-size">Sanitary pad size</label>
                 <input id="bloomcare-pad-size" v-model.trim="confirmation.pad_size" maxlength="100" />
-                <small v-if="bloomCareStage.key === 'awaiting_contact'">Required to confirm customer details.</small>
+                <small v-if="bloomCareStage === 'awaiting_contact'">Required to confirm customer details.</small>
               </div>
               <div class="full">
                 <label for="bloomcare-choices">Box choices or substitutions</label>
@@ -160,7 +143,7 @@
               <div class="full quick-actions">
                 <button type="submit" value="save" :disabled="saving">Save details</button>
                 <button
-                  v-if="bloomCareStage.key === 'awaiting_contact'"
+                  v-if="bloomCareStage === 'awaiting_contact'"
                   type="submit"
                   value="confirm"
                   :disabled="saving || !confirmation.pad_size"
@@ -169,7 +152,15 @@
             </form>
           </section>
 
-          <section class="panel">
+          <BloomCareShipments
+            v-if="bloomCareStage"
+            class="panel"
+            :order-id="order.id"
+            :confirmed="bloomCareStage !== 'awaiting_contact'"
+            :cancelled="order.order_status === 'cancelled'"
+            @updated="loadOrder"
+          />
+          <section v-else class="panel">
             <h2>Delivery</h2>
 
             <div class="form-grid">
@@ -279,9 +270,6 @@
           <button v-if="!bloomCareStage" class="save-btn" @click="saveOrder" :disabled="saving">
             {{ saving ? 'Saving...' : 'Save Order' }}
           </button>
-          <button v-else-if="canEditBloomCareTracking" class="save-btn" @click="saveBloomCareStage(bloomCareStage.key)" :disabled="saving">
-            {{ saving ? 'Saving...' : 'Save tracking details' }}
-          </button>
         </aside>
       </section>
     </section>
@@ -292,6 +280,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AdminLayout from '../components/AdminLayout.vue'
+import BloomCareShipments from '../components/BloomCareShipments.vue'
 import { supabase } from '../lib/supabase'
 import { showToast } from '../stores/toast'
 import { boxContents } from '../../medieco-bloomcare-site/website/bloomcare/catalog.js'
@@ -319,18 +308,7 @@ const confirmation = reactive({
   call_notes: '',
 })
 
-const bloomCareStages = [
-  { key: 'awaiting_contact', label: 'Awaiting contact' },
-  { key: 'contacted', label: 'Details confirmed', action: 'Confirm customer details' },
-  { key: 'packing', label: 'Packing', action: 'Start packing' },
-  { key: 'packed', label: 'Packed', action: 'Mark packed' },
-  { key: 'shipped', label: 'Shipped', action: 'Mark shipped' },
-  { key: 'delivered', label: 'Delivered', action: 'Mark delivered' },
-]
-const bloomCareStageIndex = computed(() => bloomCareStages.findIndex(stage => stage.key === order.value?.bloomcare_fulfilment_stage))
-const bloomCareStage = computed(() => bloomCareStages[bloomCareStageIndex.value])
-const nextBloomCareStage = computed(() => bloomCareStage.value && bloomCareStages[bloomCareStageIndex.value + 1])
-const canEditBloomCareTracking = computed(() => ['shipped', 'delivered'].includes(bloomCareStage.value?.key))
+const bloomCareStage = computed(() => order.value?.bloomcare_fulfilment_stage)
 const safeTrackingUrl = computed(() => {
   try {
     const url = new URL(form.tracking_url)
@@ -424,36 +402,11 @@ async function saveBloomCareConfirmation(event) {
     showToast({
       type: 'success',
       title: confirm ? 'Customer details confirmed' : 'Customer details saved',
-      message: confirm ? 'The order is ready for packing.' : 'The order now has the latest call and delivery details.',
+      message: confirm ? 'Set the first dispatch date in Monthly shipments.' : 'The order now has the latest call and delivery details.',
     })
     await loadOrder()
   } catch (error) {
     showToast({ type: 'error', title: 'Could not save customer details', message: error.message })
-  } finally {
-    saving.value = false
-  }
-}
-
-async function saveBloomCareStage(stage) {
-  const expectedStage = bloomCareStage.value?.key
-  if (!expectedStage || saving.value) return
-
-  saving.value = true
-  try {
-    const { error } = await supabase.rpc('bloomcare_update_fulfilment', {
-      order_id: order.value.id,
-      expected_stage: expectedStage,
-      target_stage: stage,
-      courier: form.courier_name,
-      tracking_code: form.tracking_number,
-      courier_url: form.tracking_url,
-    })
-    if (error) throw error
-    showToast({ type: 'success', title: 'BloomCare order updated', message: 'The update is visible in Semak Tempahan.' })
-    await loadOrder()
-  } catch (error) {
-    showToast({ type: 'error', title: 'Could not update BloomCare order', message: error.message })
-    if (error.code === '40001') await loadOrder()
   } finally {
     saving.value = false
   }
@@ -802,10 +755,6 @@ function formatStatus(value) {
 
 .bloomcare-progress { margin-top: 18px; }
 .bloomcare-progress .paid-label { color: #236044; font-weight: 700; }
-.bloomcare-progress ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
-.bloomcare-progress li { border: 1px solid #dbe2ea; border-radius: 8px; padding: 5px 9px; color: #455269; }
-.bloomcare-progress li.complete { background: #eef7f2; color: #235d42; }
-.bloomcare-progress li[aria-current] { border-color: #236044; font-weight: 700; }
 
 .order-detail-page {
   display: grid;
