@@ -306,6 +306,7 @@ export default {
   "Tempahan disahkan": "Order confirmed",
   "Nombor tempahan contoh": "Sample order number",
   "Butiran disahkan": "Details confirmed",
+  "Penghantaran bulanan": "Monthly shipments",
   "Dibungkus": "Packed",
   "Dalam penghantaran": "In transit",
   "Telah diterima": "Delivered",

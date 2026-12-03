@@ -16,6 +16,14 @@ const dates = Object.fromEntries(['ms', 'en'].map((language) => [
   }),
 ]));
 
+const shipmentStates = {
+  scheduled: ['Dijadualkan', 'Scheduled'],
+  packing: ['Sedang dibungkus', 'Packing'],
+  packed: ['Dibungkus', 'Packed'],
+  shipped: ['Dalam penghantaran', 'Shipped'],
+  delivered: ['Telah diterima', 'Delivered'],
+};
+
 let currentOrder;
 
 function carrierUrl(value) {
@@ -29,7 +37,10 @@ function carrierUrl(value) {
 
 function showTimeline(order) {
   const delivery = order.delivery ?? {};
-  const stage = delivery.bloomcare_fulfilment_stage ?? (
+  const monthly = Boolean(delivery.shipments?.length);
+  const stage = monthly
+    ? (delivery.bloomcare_fulfilment_stage === 'awaiting_contact' ? 'awaiting_contact' : 'contacted')
+    : delivery.bloomcare_fulfilment_stage ?? (
     !order.delivery ? 'paid' : delivery.order_status === 'delivered' ? 'delivered' :
       delivery.tracking_number || delivery.shipped_at ? 'shipped' :
         delivery.order_status === 'processing' ? 'packing' : 'awaiting_contact'
@@ -40,7 +51,8 @@ function showTimeline(order) {
   const courier = ['shipped', 'delivered'].includes(stage) ? delivery.tracking_number : null;
   const timeline = el('tracking-steps');
   timeline.replaceChildren();
-  for (const [index, [key, label]] of milestones.entries()) {
+  const timelineMilestones = monthly ? milestones.slice(0, 3) : milestones;
+  for (const [index, [key, label]] of timelineMilestones.entries()) {
     const item = document.createElement('li');
     const heading = document.createElement('h3');
     const date = eventDates[key];
@@ -59,8 +71,9 @@ function showTimeline(order) {
     if (index === 0 && !order.review) item.append(el('shipping-note').content.cloneNode(true));
     timeline.append(item);
   }
+  const annualComplete = monthly && delivery.shipments.every(shipment => shipment.status === 'delivered');
   el('tracking-current').textContent = delivery.order_status === 'cancelled'
-    ? 'Tempahan dibatalkan' : milestones[current][1];
+    ? 'Tempahan dibatalkan' : annualComplete ? 'Penghantaran selesai' : milestones[current][1];
   el('tracking-number').hidden = !courier;
   const reference = el('courier-reference');
   reference.textContent = [delivery.courier_name, courier].filter(Boolean).join(' · ');
@@ -74,7 +87,70 @@ function showTimeline(order) {
     link.textContent = 'Lihat penjejakan kurier';
     reference.append(document.createElement('br'), link);
   }
+  showMonthlyShipments(order);
   localizeDates();
+}
+
+function showMonthlyShipments(order) {
+  const shipments = order?.delivery?.shipments ?? [];
+  el('monthly-tracking').hidden = !shipments.length;
+  if (!shipments.length) return;
+
+  const english = document.documentElement.lang === 'en';
+  const delivered = shipments.filter(shipment => shipment.status === 'delivered').length;
+  const next = shipments.find(shipment => ['scheduled', 'packing', 'packed'].includes(shipment.status));
+  const dateFormat = new Intl.DateTimeFormat(english ? 'en-MY' : 'ms-MY', {
+    dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur',
+  });
+  const cancelled = order.delivery.order_status === 'cancelled';
+  const summary = english
+    ? `${delivered} of ${shipments.length} deliveries complete.`
+    : `${delivered} daripada ${shipments.length} penghantaran selesai.`;
+  const nextDate = next?.dispatch_date ? dateFormat.format(new Date(next.dispatch_date)) : null;
+  const nextSummary = !cancelled && next
+    ? (nextDate
+        ? (english ? ` Next dispatch: Month ${next.month_number} · ${nextDate}.` : ` Penghantaran seterusnya: Bulan ${next.month_number} · ${nextDate}.`)
+        : (english ? ' Dispatch dates will appear once scheduled.' : ' Tarikh penghantaran akan dipaparkan selepas dijadualkan.'))
+    : '';
+  el('monthly-tracking-summary').textContent = summary + nextSummary;
+
+  const list = el('monthly-shipment-list');
+  list.replaceChildren();
+  for (const shipment of shipments) {
+    const item = document.createElement('li');
+    const heading = document.createElement('strong');
+    heading.textContent = `${english ? 'Month' : 'Bulan'} ${shipment.month_number}`;
+    const status = document.createElement('span');
+    status.textContent = (cancelled && shipment.status === 'scheduled')
+      ? (english ? 'Cancelled' : 'Dibatalkan')
+      : (shipmentStates[shipment.status]?.[english ? 1 : 0] ?? '');
+    item.append(heading, status);
+
+    const eventDate = shipment.delivered_at ?? shipment.shipped_at ?? shipment.dispatch_date;
+    if (eventDate) {
+      const time = document.createElement('time');
+      time.dateTime = eventDate;
+      time.textContent = dateFormat.format(new Date(eventDate));
+      item.append(time);
+    }
+    if (shipment.tracking_number && ['shipped', 'delivered'].includes(shipment.status)) {
+      const tracking = document.createElement('span');
+      tracking.className = 'monthly-tracking-reference';
+      tracking.textContent = [shipment.courier_name, shipment.tracking_number].filter(Boolean).join(' · ');
+      item.append(tracking);
+      const url = carrierUrl(shipment.tracking_url);
+      if (url) {
+        const link = document.createElement('a');
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'textlink';
+        link.textContent = english ? 'Track parcel' : 'Jejak bungkusan';
+        item.append(link);
+      }
+    }
+    list.append(item);
+  }
 }
 
 function localizeDates() {
@@ -133,7 +209,10 @@ async function render() {
 }
 
 render();
-document.addEventListener('bloomcare:language', localizeDates);
+document.addEventListener('bloomcare:language', () => {
+  localizeDates();
+  showMonthlyShipments(currentOrder);
+});
 window.addEventListener('pageshow', event => {
   if (event.persisted) window.location.reload();
 });

@@ -13,6 +13,17 @@ type Order = {
   paid_at: string | null;
 };
 
+type Shipment = {
+  month_number: number;
+  dispatch_date: string | null;
+  status: string;
+  courier_name: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+};
+
 const summaryColumns = 'id,plan,plan_name,amount_sen,quantity,payment_state,paid_at';
 
 export function createStore(origin: string, serviceKey: string, mode: string) {
@@ -89,7 +100,15 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
         id: `eq.${id}`,
         select: 'order_number,order_status,bloomcare_fulfilment_stage,bloomcare_fulfilment_times,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',
       };
-      return (await request<Array<Record<string, string | Record<string, string> | null>>>('orders', filters))[0];
+      const [orders, shipments] = await Promise.all([
+        request<Array<Record<string, string | Record<string, string> | null>>>('orders', filters),
+        request<Shipment[]>('bloomcare_shipments', {
+          order_id: `eq.${id}`,
+          select: 'month_number,dispatch_date,status,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',
+          order: 'month_number',
+        }),
+      ]);
+      return orders[0] ? { ...orders[0], shipments } : null;
     },
   };
 }

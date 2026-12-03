@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Jejak tempahan · BloomCare</title>
-  <link rel="stylesheet" href="../checkout.css">
+  <link rel="stylesheet" href="../checkout.css?v=monthly-shipments">
   <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js"></script>
-  <script type="module" src="../tracker.js?v=fulfilment"></script>
+  <script type="module" src="../tracker.js?v=monthly-shipments"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
 </head>
@@ -49,6 +49,11 @@
         <h3>Nombor penjejakan</h3>
         <p id="courier-reference"></p>
       </div>
+      <section class="monthly-tracking" id="monthly-tracking" aria-labelledby="monthly-tracking-title" hidden>
+        <h3 id="monthly-tracking-title">Penghantaran bulanan</h3>
+        <p id="monthly-tracking-summary" data-no-translate></p>
+        <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
+      </section>
       <div class="actions"><a class="textlink" id="tracking-receipt">Lihat resit</a></div>
     </section>
     <section class="panel" aria-labelledby="tracking-empty-heading" id="tracking-empty" hidden>

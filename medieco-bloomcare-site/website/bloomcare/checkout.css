@@ -203,6 +203,13 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
 .shipping-note p { margin-top: 7px; font-size: 13px; }
 .tracking-number { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 16px; }
 .tracking-number p { margin-top: 5px; font-weight: 700; }
+.monthly-tracking { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px; }
+.monthly-tracking h3 { margin: 0; font-size: 18px; }
+.monthly-tracking > p { margin-top: 5px; color: var(--muted); }
+.monthly-shipment-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 8px; }
+.monthly-shipment-list li { display: grid; align-content: start; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; }
+.monthly-shipment-list time { color: var(--muted); }
+.monthly-tracking-reference { overflow-wrap: anywhere; }
 .tracking-preview, .tracking-orders { margin-top: 20px; }
 .tracking-preview summary, .tracking-orders summary { color: var(--navy); cursor: pointer; font-size: 13px; }
 .tracking-preview button { margin-top: 12px; }
