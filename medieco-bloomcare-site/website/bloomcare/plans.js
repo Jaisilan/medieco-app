@@ -44,7 +44,7 @@ function updateMemberDialog() {
   codeForm.hidden = !available || !codeSent;
   emailButton.disabled = !available;
   codeButton.disabled = !available;
-  el('warisan-registration').hidden = !selectedPlan || codeSent;
+  el('warisan-registration').hidden = !available || !selectedPlan || codeSent;
   el('member-title').textContent = checkoutAvailable === false ? 'Tempahan BloomCare' : 'Sahkan keahlian EWN';
   el('member-description').textContent = checkoutAvailable === false ? unavailableMessage
     : checkoutAvailable !== true ? 'Menyemak ketersediaan tempahan…'
