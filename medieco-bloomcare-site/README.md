@@ -7,7 +7,7 @@ The storefront lives under `website/bloomcare/`. The buying flow verifies access
 1. Apply the migration in `supabase/migrations/` to `medieco-core` (`glbgrkalikmhnzmejvhi`). Deploy `bloomcare-commerce` with the files it imports from `server/bloomcare/` and `website/bloomcare/`. The function validates EWN sessions and CHIP callback signatures, so Supabase gateway JWT enforcement is disabled for this function.
 2. The Vercel root directory is `medieco-bloomcare-site/website`. The rewrites in `vercel.json` keep calls to the commerce function same-origin. The Vercel review address is `https://medieco-bloomcare.vercel.app`. The public storefront is `https://medieco.my/bloomcare/`, served on Hostinger from the same static files. Hostinger forwards `/bloomcare/api/<action>/` to `bloomcare/api.php` from `hosting/hostinger/`.
 3. Use Warisan’s Partner Member Lookup API from the Edge Function. Before calling it, verify access to the submitted email with a one-time BloomCare code. A matching active member can continue. The cart prefills name, email and phone. Customers enter their delivery address in the cart.
-4. Configure Edge Function secrets in Supabase. The same verified sender and Resend credentials power membership codes and tracking links.
+4. Configure Edge Function secrets in Supabase. The same Hostinger mailbox sends membership codes and tracking links.
 
 | Setting | Purpose |
 | --- | --- |
@@ -41,7 +41,14 @@ The tracking link flow uses the production order number or the checkout referenc
 runs separately from the EWN and payment configuration. Apply the tracking link
 migration before deploying the Edge Function and site.
 
-Set both Supabase Edge Function secrets to enable link delivery:
+Add `BLOOMCARE_SMTP_PASSWORD` in the Supabase Edge Function secrets for the
+existing Hostinger mailbox `noreply@medieco.my`. BloomCare sends as
+`BloomCare <noreply@medieco.my>` through `smtp.hostinger.com:465` with TLS.
+Supabase Auth uses its own SMTP settings. Check the Edge Function email flow
+with an approved inbox before opening public checkout.
+
+Deployments that already use Resend can keep these settings instead by leaving
+`BLOOMCARE_SMTP_PASSWORD` unset:
 
 | Setting | Purpose |
 | --- | --- |

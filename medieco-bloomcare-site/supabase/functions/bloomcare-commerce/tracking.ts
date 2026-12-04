@@ -1,5 +1,5 @@
 import { createCookies } from './cookies.ts';
-import { createMailer } from './mail.ts';
+import type { Mailer } from './mail.ts';
 import { createStore } from './store.ts';
 
 const encoder = new TextEncoder();
@@ -53,10 +53,9 @@ async function readFields(request: Request): Promise<Record<string, unknown>> {
 }
 
 export function createTracking({
-  siteOrigin, storeUrl, serviceKey, sendKey, sender,
-}: Record<'siteOrigin' | 'storeUrl' | 'serviceKey' | 'sendKey' | 'sender', string>) {
+  siteOrigin, storeUrl, serviceKey, mailer,
+}: Record<'siteOrigin' | 'storeUrl' | 'serviceKey', string> & { mailer: Mailer }) {
   const store = storeUrl && serviceKey ? createStore(storeUrl, serviceKey, 'live') : null;
-  const mailer = createMailer(sendKey, sender);
   const available = Boolean(store && mailer.available);
   let cookies: ReturnType<typeof createCookies> | undefined;
 

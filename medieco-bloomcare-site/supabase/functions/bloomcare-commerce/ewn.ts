@@ -1,5 +1,5 @@
 import { createCookies } from './cookies.ts';
-import { createMailer } from './mail.ts';
+import type { Mailer } from './mail.ts';
 import { createStore } from './store.ts';
 
 const encoder = new TextEncoder();
@@ -31,7 +31,7 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
   key: string;
   serviceKey: string;
   siteOrigin: string;
-  mailer: ReturnType<typeof createMailer>;
+  mailer: Mailer;
 }) {
   const available = Object.hasOwn(urls, environment) && Boolean(key && serviceKey && mailer.available);
   let cookies: ReturnType<typeof createCookies> | undefined;
