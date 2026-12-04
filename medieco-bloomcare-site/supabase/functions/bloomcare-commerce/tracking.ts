@@ -1,4 +1,5 @@
 import { createCookies } from './cookies.ts';
+import type { Mailer } from './mail.ts';
 import { createStore } from './store.ts';
 
 const encoder = new TextEncoder();
@@ -52,10 +53,10 @@ async function readFields(request: Request): Promise<Record<string, unknown>> {
 }
 
 export function createTracking({
-  siteOrigin, storeUrl, serviceKey, sendKey, sender,
-}: Record<'siteOrigin' | 'storeUrl' | 'serviceKey' | 'sendKey' | 'sender', string>) {
+  siteOrigin, storeUrl, serviceKey, mailer,
+}: Record<'siteOrigin' | 'storeUrl' | 'serviceKey', string> & { mailer: Mailer }) {
   const store = storeUrl && serviceKey ? createStore(storeUrl, serviceKey, 'live') : null;
-  const available = Boolean(store && sendKey && sender);
+  const available = Boolean(store && mailer.available);
   let cookies: ReturnType<typeof createCookies> | undefined;
 
   async function sendLink(trackingStore: NonNullable<typeof store>, reference: string, email: string) {
@@ -64,25 +65,12 @@ export function createTracking({
     if (!recipient) return;
     const link = new URL('/bloomcare/order-status/', siteOrigin);
     link.hash = new URLSearchParams({ token }).toString();
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      redirect: 'error',
-      headers: { Authorization: `Bearer ${sendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: sender,
-        to: [recipient.trim()],
-        subject: `BloomCare · Semak tempahan / Check order · ${reference}`,
-        text: [
-          'Semak status tempahan BloomCare anda. Pautan ini boleh digunakan sekali dalam masa 15 minit.',
-          'Check your BloomCare order status. You can use this link once within 15 minutes.',
-          link.href,
-          'Jika anda tidak meminta pautan ini, abaikan e-mel ini. / If you did not request this link, you can ignore this email.',
-        ].join('\n\n'),
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    await response.body?.cancel();
-    if (!response.ok) throw new Error('Tracking email request failed');
+    await mailer.send(recipient.trim(), `BloomCare · Semak tempahan / Check order · ${reference}`, [
+      'Semak status tempahan BloomCare anda. Pautan ini boleh digunakan sekali dalam masa 15 minit.',
+      'Check your BloomCare order status. You can use this link once within 15 minutes.',
+      link.href,
+      'Jika anda tidak meminta pautan ini, abaikan e-mel ini. / If you did not request this link, you can ignore this email.',
+    ].join('\n\n'));
   }
 
   async function handle(request: Request, route: string) {

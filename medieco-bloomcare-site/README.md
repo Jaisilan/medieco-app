@@ -43,7 +43,13 @@ The tracking link flow uses the production order number or the checkout referenc
 runs separately from the EWN and payment configuration. Apply the tracking link
 migration before deploying the Edge Function and site.
 
-Set both Supabase Edge Function secrets to enable link delivery:
+The Hostinger mailbox `noreply@medieco.my` sends BloomCare tracking links through
+`smtp.hostinger.com:465`. Set its existing mailbox password as
+`BLOOMCARE_SMTP_PASSWORD` in Supabase Edge Function Secrets. Supabase Auth keeps
+its separate SMTP settings.
+
+For deployments using Resend, leave `BLOOMCARE_SMTP_PASSWORD` unset and set these
+two secrets:
 
 | Setting | Purpose |
 | --- | --- |

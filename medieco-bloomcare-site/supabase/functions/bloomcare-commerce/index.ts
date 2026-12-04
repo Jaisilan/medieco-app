@@ -1,6 +1,7 @@
 import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../../server/bloomcare/chip.mjs';
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
+import { createMailer } from './mail.ts';
 import { createStore } from './store.ts';
 import { createTracking } from './tracking.ts';
 
@@ -11,11 +12,12 @@ const configuredOrigin = env('BLOOMCARE_SITE_ORIGIN');
 const siteOrigin = configuredOrigin && configuredOrigin !== 'https://medieco-bloomcare.vercel.app' ? configuredOrigin : mediecoOrigin;
 const storeUrl = env('SUPABASE_URL');
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
-const tracking = createTracking({
-  siteOrigin: mediecoOrigin, storeUrl, serviceKey,
-  sendKey: env('BLOOMCARE_TRACKING_RESEND_API_KEY'),
-  sender: env('BLOOMCARE_TRACKING_FROM_EMAIL'),
+const mailer = createMailer({
+  smtpPassword: env('BLOOMCARE_SMTP_PASSWORD'),
+  resendKey: env('BLOOMCARE_TRACKING_RESEND_API_KEY'),
+  resendSender: env('BLOOMCARE_TRACKING_FROM_EMAIL'),
 });
+const tracking = createTracking({ siteOrigin: mediecoOrigin, storeUrl, serviceKey, mailer });
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const chipKey = env(mode === 'live' ? 'CHIP_LIVE_API_KEY' : 'CHIP_TEST_API_KEY');
 const chipBrand = env(mode === 'live' ? 'CHIP_LIVE_BRAND_ID' : 'CHIP_TEST_BRAND_ID');
