@@ -8,9 +8,9 @@ const planId = params.get('plan');
 const orderId = params.get('order');
 const draftKey = (plan) => `bloomcare-cart:${plan}`;
 const paymentMethods = {
-  duitnow: ['DuitNow QR', 'CHIP akan memaparkan kod QR untuk diimbas dengan aplikasi bank atau e-dompet.'],
-  fpx: ['FPX', 'Pilih bank di CHIP, kemudian sahkan bayaran melalui perbankan dalam talian.'],
-  card: ['Kad debit atau kredit', 'Masukkan butiran kad pada halaman CHIP.'],
+  duitnow: ['DuitNow QR', 'Imbas kod QR dengan aplikasi bank atau e-dompet.'],
+  fpx: ['FPX', 'Pilih bank anda dan sahkan bayaran melalui perbankan dalam talian.'],
+  card: ['Kad debit atau kredit', 'Masukkan butiran kad pada halaman pembayaran selamat.'],
 };
 
 function showPanel(heading, content) {
@@ -55,7 +55,7 @@ async function loadPaymentMethods(plan) {
   retry.hidden = true;
   submit.disabled = true;
   choices.replaceChildren();
-  status.textContent = 'Menyemak kaedah pembayaran CHIP…';
+  status.textContent = 'Menyemak kaedah bayaran…';
 
   try {
     const { methods } = await api('methods', { plan });
@@ -70,7 +70,7 @@ async function loadPaymentMethods(plan) {
       const name = document.createElement('strong');
       name.textContent = title;
       const guide = document.createElement('small');
-      guide.textContent = enabled ? hint : 'Kaedah ini belum tersedia daripada CHIP.';
+      guide.textContent = enabled ? hint : 'Kaedah ini belum tersedia.';
       description.append(name, guide);
       label.append(input, description);
       choices.append(label);
@@ -83,7 +83,7 @@ async function loadPaymentMethods(plan) {
   } catch (error) {
     if (error.status === 401) requireLogin('cart', { plan });
     else {
-      status.textContent = 'Kaedah pembayaran CHIP belum dapat disemak. Sila cuba lagi.';
+      status.textContent = 'Kaedah bayaran belum dapat disemak. Sila cuba lagi.';
       retry.hidden = false;
     }
   }
@@ -119,8 +119,8 @@ async function cart() {
         <input name="terms" type="checkbox" required>
         <span><span>Saya bersetuju dengan</span> <a href="../terms/" target="_blank" rel="noopener">Terma dan Syarat</a>.</span>
       </label>
-      <div class="actions"><button class="btn primary" id="checkout-submit" type="submit" disabled>Sahkan dan Teruskan ke CHIP</button></div>
-      <p class="review-note">Selepas mengesahkan troli, lengkapkan bayaran anda di halaman selamat CHIP.</p>
+      <div class="actions"><button class="btn primary" id="checkout-submit" type="submit" disabled>Teruskan ke Bayaran</button></div>
+      <p class="review-note">Lengkapkan bayaran anda di halaman pembayaran selamat.</p>
     </form>
   `);
   const form = el('delivery-form');
@@ -203,8 +203,8 @@ function paymentResult(order, paid) {
   const retry = el('retry-payment');
   el('result-title').textContent = paid ? 'Bayaran selesai' : 'Bayaran gagal';
   el('result-description').textContent = paid
-    ? order.testMode ? 'Bayaran ujian disahkan oleh CHIP. Resit anda tersedia.' : 'Bayaran disahkan oleh CHIP. Resit anda tersedia.'
-    : 'CHIP belum menerima bayaran. Anda boleh cuba lagi.';
+    ? order.testMode ? 'Bayaran ujian disahkan. Resit ujian anda tersedia.' : 'Bayaran disahkan. Resit anda tersedia.'
+    : 'Bayaran belum diterima. Anda boleh cuba lagi.';
   link.hidden = !paid;
   retry.hidden = paid;
   el('result-receipt').hidden = !paid;
@@ -229,7 +229,7 @@ function showReceipt(order) {
         <div id="receipt-date-row"><dt>Tarikh bayaran</dt><dd><time id="receipt-date" data-no-translate></time></dd></div>
         <div class="due"><dt>Jumlah bayaran</dt><dd id="receipt-amount"></dd></div>
       </dl>
-      <p id="receipt-email-note" hidden><span>Resit diminta daripada CHIP untuk</span> <strong id="receipt-recipient" data-no-translate></strong></p>
+      <p id="receipt-email-note" hidden><span>Resit diminta untuk</span> <strong id="receipt-recipient" data-no-translate></strong></p>
     </div>
     <div class="actions">
       <a class="btn primary" id="view-tracker">Jejak Tempahan</a>
@@ -279,7 +279,7 @@ async function showPayment(order, returned = false) {
 
   if (status === 'draft') {
     showPanel('Sambung ke pembayaran', `
-      <p>Pilih kaedah bayaran di troli sebelum meneruskan ke CHIP.</p>
+      <p>Pilih kaedah bayaran di troli untuk meneruskan.</p>
       <div class="actions"><a class="btn primary" id="edit-cart">Kembali ke troli</a></div>
     `);
     el('edit-cart').href = path('cart', { plan: order.plan });
@@ -288,15 +288,15 @@ async function showPayment(order, returned = false) {
 
   const messages = {
     creating: ['Bayaran sedang disediakan', 'Semak status sebelum memulakan bayaran lain.'],
-    pending: ['Bayaran sedang diproses', 'Tunggu pengesahan daripada CHIP dan semak status.'],
-    failed: ['Bayaran gagal', 'Anda boleh mencuba lagi di halaman CHIP untuk tempahan yang sama.'],
-    open: ['Bayaran belum selesai', 'Lengkapkan bayaran di halaman selamat CHIP.'],
+    pending: ['Bayaran sedang diproses', 'Tunggu pengesahan, kemudian semak status bayaran anda.'],
+    failed: ['Bayaran gagal', 'Anda boleh cuba bayar lagi untuk tempahan yang sama.'],
+    open: ['Bayaran belum selesai', 'Lengkapkan bayaran anda di halaman pembayaran selamat.'],
   };
   const [title, description] = messages[status] ?? messages.pending;
   showPanel(title, `
     <p>${description}</p>
     <div class="actions">
-      ${order.checkoutUrl ? '<a class="btn primary" id="resume-chip">Teruskan ke CHIP</a>' : ''}
+      ${order.checkoutUrl ? '<a class="btn primary" id="resume-chip">Sambung Bayaran</a>' : ''}
       ${order.canChangeMethod ? '<button class="textlink" id="change-payment" type="button">Tukar kaedah bayaran</button>' : ''}
       <button class="textlink" id="check-payment" type="button">Semak status bayaran</button>
     </div>

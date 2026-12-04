@@ -46,6 +46,7 @@ async function continueWithMember() {
 
 function updateMemberDialog(plan) {
   const signIn = el('ewn-sign-in');
+  el('warisan-registration').hidden = !plan;
   signIn.hidden = checkoutAvailable === false;
   signIn.disabled = checkoutAvailable !== true;
   el('member-title').textContent = checkoutAvailable === false ? 'Tempahan BloomCare' : 'Log masuk dengan EWN';

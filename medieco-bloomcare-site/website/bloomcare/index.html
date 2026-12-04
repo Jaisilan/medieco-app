@@ -105,6 +105,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #b3
 .member-dialog-inner p{font-size:14px;color:var(--ink)}
 .member-dialog-inner .btn{width:100%;margin-top:17px}
 .member-dialog-inner [hidden]{display:none}
+#warisan-registration{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+#warisan-registration p{margin:0}
+#warisan-registration .btn{margin-top:9px}
 .member-dialog-inner .member-cancel{margin-top:12px;background:#f4f7fa;color:var(--navy);border:1px solid #e0e7ec}
 .member-dialog-inner .member-error{margin-top:9px;font-size:12px;color:var(--muted)}
 .member-dialog-inner .member-error{color:#a54449}
@@ -273,11 +276,15 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #b3
     <h2 id="member-title">Sahkan keahlian EWN</h2>
     <p id="member-description">Sahkan keahlian anda untuk membuka troli dengan butiran daripada profil EWN anda.</p>
     <button class="btn rose" id="ewn-sign-in" type="button" autofocus disabled>Log masuk dengan EWN</button>
+    <div id="warisan-registration" hidden>
+      <p>Belum menjadi ahli Warisan?</p>
+      <a class="btn rose" href="https://ekosistem-warisan-negara.my/register" target="_blank" rel="noopener noreferrer">Daftar Sekarang</a>
+    </div>
     <p class="member-error" id="member-error" role="alert" hidden>Tempahan dalam talian belum tersedia. Sila cuba lagi kemudian.</p>
     <form method="dialog"><button class="btn member-cancel" type="submit">Batal</button></form>
   </div>
 </dialog>
-<script src="plans.js?v=public-checkout" type="module"></script>
+<script src="plans.js?v=warisan-registration" type="module"></script>
 <script src="hero-motion.js?v=layers" type="module"></script>
 <script src="earn-motion.js" type="module"></script>
 <script src="cursor.js" defer></script>
