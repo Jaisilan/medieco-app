@@ -4,6 +4,7 @@ import { createStore } from './store.ts';
 const encoder = new TextEncoder();
 const cookieName = '__Secure-bloomcare-tracking';
 const tokenPattern = /^[a-f0-9]{64}$/;
+const orderIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const trackingRoutes = new Map([
   ['tracking-config', 'GET'],
   ['tracking-request', 'POST'],
@@ -96,7 +97,8 @@ export function createTracking({
       if (route === 'tracking-request') {
         if (!available) return fail('tracking_unavailable', 503);
         const { reference, email } = await readFields(request);
-        const code = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+        const input = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+        const code = orderIdPattern.test(input) ? 'BC-' + input.replaceAll('-', '').slice(0, 16) : input;
         const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
         if (!/^BC-[A-F0-9]{16}$/.test(code) || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
           return fail('invalid_tracking_details', 400);

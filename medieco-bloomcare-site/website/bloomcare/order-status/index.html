@@ -34,7 +34,7 @@
       <p id="tracking-access-description">Masukkan nombor tempahan dan e-mel pada resit BloomCare anda.</p>
       <form id="tracking-request-form" method="post">
         <label for="tracking-reference-input">Nombor tempahan</label>
-        <input id="tracking-reference-input" type="text" placeholder="BC-…" maxlength="19" pattern="[Bb][Cc]-[A-Fa-f0-9]{16}" autocapitalize="characters" spellcheck="false" required>
+        <input id="tracking-reference-input" type="text" placeholder="BC-…" maxlength="36" pattern="(?:[Bb][Cc]-[A-Fa-f0-9]{16}|[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})" autocapitalize="characters" spellcheck="false" required>
         <label for="tracking-email-input">E-mel pada resit</label>
         <input id="tracking-email-input" type="email" autocomplete="email" maxlength="254" required>
         <div class="actions"><button class="btn primary" type="submit" disabled>Hantar pautan semakan</button></div>

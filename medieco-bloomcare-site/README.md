@@ -39,7 +39,7 @@ Use the operator sandbox for CHIP-only testing.
 
 ## Semak Tempahan
 
-The tracking link flow uses the production order number and receipt email. It
+The tracking link flow uses the production order number or the checkout reference, plus the receipt email. It
 runs separately from the EWN and payment configuration. Apply the tracking link
 migration before deploying the Edge Function and site.
 
