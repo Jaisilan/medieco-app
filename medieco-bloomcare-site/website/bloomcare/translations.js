@@ -174,7 +174,7 @@ export default {
   "Hantar semula kod": "Resend code",
   "Tukar e-mel": "Change email",
   "Sahkan keahlian": "Verify membership",
-  "Masukkan kod 8 digit yang dihantar ke e-mel anda.": "Enter the 8-digit code we sent to your email.",
+  "Masukkan kod 6 digit yang dihantar ke e-mel anda.": "Enter the 6-digit code we sent to your email.",
   "Menyemak ketersediaan tempahan…": "Checking order availability…",
   "Semak alamat e-mel berdaftar Warisan anda.": "Check your Warisan registered email address.",
   "Kod tidak sah atau tamat tempoh. Cuba lagi atau minta kod baharu.": "That code is invalid or has expired. Try again or request a new code.",

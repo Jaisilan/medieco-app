@@ -48,7 +48,7 @@ function updateMemberDialog() {
   el('member-title').textContent = checkoutAvailable === false ? 'Tempahan BloomCare' : 'Sahkan keahlian EWN';
   el('member-description').textContent = checkoutAvailable === false ? unavailableMessage
     : checkoutAvailable !== true ? 'Menyemak ketersediaan tempahan…'
-      : codeSent ? 'Masukkan kod 8 digit yang dihantar ke e-mel anda.'
+      : codeSent ? 'Masukkan kod 6 digit yang dihantar ke e-mel anda.'
         : 'Masukkan e-mel yang anda gunakan untuk mendaftar dengan Warisan.';
 }
 

@@ -1,4 +1,4 @@
-import english from './translations.js?v=registered-members';
+import english from './translations.js?v=six-digit-code';
 
 const languageKey = 'bloomcare-language';
 const supported = ['ms', 'en'];

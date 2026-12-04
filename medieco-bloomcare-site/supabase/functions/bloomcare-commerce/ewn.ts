@@ -19,11 +19,13 @@ const text = (value: unknown, max: number) => typeof value === 'string' ? value.
 const asHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 const normalizeEmail = (value: unknown) => typeof value === 'string' ? value.trim().toLowerCase() : '';
 
+const verificationCodeLength = 6;
+
 function verificationCode() {
-  const range = 100_000_000;
+  const range = 10 ** verificationCodeLength;
   const random = new Uint32Array(1);
   do crypto.getRandomValues(random); while (random[0] >= Math.floor(2 ** 32 / range) * range);
-  return String(random[0] % range).padStart(8, '0');
+  return String(random[0] % range).padStart(verificationCodeLength, '0');
 }
 
 export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: {
@@ -108,8 +110,8 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
       return { cookie: await cookieJar().issue(challengeCookie, { id, email }, 600) };
     },
     async finish(store: ReturnType<typeof createStore>, request: Request, value: unknown) {
-      const code = text(value, 9);
-      if (!/^\d{8}$/.test(code)) return 'invalid_code';
+      const code = text(value, verificationCodeLength + 1);
+      if (code.length !== verificationCodeLength || !/^\d+$/.test(code)) return 'invalid_code';
       const challenge = await cookieJar().read<Challenge>(request, challengeCookie);
       if (!challenge || !await store.claimMemberCode(challenge.id, await digest(challenge.id, code))) return 'invalid_code';
       const member = await lookup(challenge.email);
