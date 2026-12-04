@@ -9,6 +9,10 @@ export function path(page = '', params = {}) {
   return `/bloomcare/${page ? page + '/' : ''}${search ? '?' + search : ''}`;
 }
 
+export function loginPath(next, params = {}) {
+  return path('api/login', { next, ...params });
+}
+
 export async function api(route, { order, plan, body } = {}) {
   const params = { ...(order && { order }), ...(plan && { plan }) };
   const response = await fetch(path(`api/${route}`, params), {

@@ -7,6 +7,7 @@ import { createTracking } from './tracking.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const mode = env('BLOOMCARE_CHECKOUT_MODE');
+const checkoutEnabled = env('BLOOMCARE_CHECKOUT_ENABLED') === 'true';
 const mediecoOrigin = 'https://medieco.my';
 const configuredOrigin = env('BLOOMCARE_SITE_ORIGIN');
 const siteOrigin = configuredOrigin && configuredOrigin !== 'https://medieco-bloomcare.vercel.app' ? configuredOrigin : mediecoOrigin;
@@ -45,7 +46,7 @@ function field(value: unknown, max: number) {
 function configPresent() {
   try {
     const origin = new URL(siteOrigin);
-    return origin.protocol === 'https:' && origin.origin === siteOrigin
+    return checkoutEnabled && origin.protocol === 'https:' && origin.origin === siteOrigin
       && ['live', 'test'].includes(mode) && Boolean(chipKey) && uuid.test(chipBrand)
       && Boolean(storeUrl && serviceKey)
       && ewn.available;

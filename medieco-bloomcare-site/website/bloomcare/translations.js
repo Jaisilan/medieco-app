@@ -179,7 +179,7 @@ export default {
   "Semak alamat e-mel berdaftar Warisan anda.": "Check your Warisan registered email address.",
   "Kod tidak sah atau tamat tempoh. Cuba lagi atau minta kod baharu.": "That code is invalid or has expired. Try again or request a new code.",
   "E-mel ini belum berdaftar dengan Warisan. Daftar dan sahkan semula untuk meneruskan.": "This email address is not registered with Warisan. Register and verify again to continue.",
-  "Keahlian Warisan anda belum aktif. Hubungi Warisan untuk bantuan.": "Your Warisan membership is not active. Contact Warisan for help.",
+  "Keahlian Warisan anda tidak layak untuk tempahan BloomCare. Hubungi Warisan untuk bantuan.": "Your Warisan membership is ineligible for BloomCare orders. Contact Warisan for help.",
   "Sila tunggu sebelum meminta kod baharu.": "Wait a moment before requesting a new code.",
   "Pengesahan Warisan belum tersedia. Sila cuba lagi kemudian.": "Warisan verification is currently unavailable. Please try again later.",
   "Semak butiran anda dan masukkan alamat penghantaran.": "Review your details and enter your delivery address.",

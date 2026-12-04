@@ -34,7 +34,7 @@ const verificationErrors = {
   invalid_email: 'Semak alamat e-mel berdaftar Warisan anda.',
   invalid_code: 'Kod tidak sah atau tamat tempoh. Cuba lagi atau minta kod baharu.',
   not_registered: 'E-mel ini belum berdaftar dengan Warisan. Daftar dan sahkan semula untuk meneruskan.',
-  member_ineligible: 'Keahlian Warisan anda belum aktif. Hubungi Warisan untuk bantuan.',
+  member_ineligible: 'Keahlian Warisan anda tidak layak untuk tempahan BloomCare. Hubungi Warisan untuk bantuan.',
   try_later: 'Sila tunggu sebelum meminta kod baharu.',
 };
 

@@ -74,10 +74,9 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
     if (!data.member_found) return 'not_registered';
     const memberId = text(data.member_id, 128);
     if (!memberId || normalizeEmail(data.email) !== email) throw new Error('Unexpected Warisan member');
-    if (!['active', 'onboarding', 'inactive', 'pending_deletion'].includes(data.member_status)) {
-      throw new Error('Unexpected Warisan status');
-    }
-    if (data.member_status !== 'active') return 'member_ineligible';
+    const status = data.member_status;
+    if (status === 'inactive' || status === 'pending_deletion') return 'member_ineligible';
+    if (status !== 'active' && status !== 'onboarding') throw new Error('Unexpected Warisan status');
 
     const identity = await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(['warisan-partner', environment, memberId])));
     return {

@@ -6,7 +6,7 @@ The storefront lives under `website/bloomcare/`. The buying flow verifies access
 
 1. Apply the migration in `supabase/migrations/` to `medieco-core` (`glbgrkalikmhnzmejvhi`). Deploy `bloomcare-commerce` with the files it imports from `server/bloomcare/` and `website/bloomcare/`. The function validates EWN sessions and CHIP callback signatures, so Supabase gateway JWT enforcement is disabled for this function.
 2. The Vercel root directory is `medieco-bloomcare-site/website`. The rewrites in `vercel.json` keep calls to the commerce function same-origin. The Vercel review address is `https://medieco-bloomcare.vercel.app`. The public storefront is `https://medieco.my/bloomcare/`, served on Hostinger from the same static files. Hostinger forwards `/bloomcare/api/<action>/` to `bloomcare/api.php` from `hosting/hostinger/`.
-3. Use Warisan’s Partner Member Lookup API from the Edge Function. Before calling it, verify access to the submitted email with a one-time BloomCare code. A matching active member can continue. The cart prefills name, email and phone. Customers enter their delivery address in the cart.
+3. Use Warisan’s Partner Member Lookup API from the Edge Function. Before calling it, verify access to the submitted email with a one-time BloomCare code. Registered members with `onboarding` or `active` status can continue. Inactive and pending-deletion accounts are ineligible. The cart prefills name, email and phone. Customers enter their delivery address in the cart.
 4. Configure Edge Function secrets in Supabase. The same Hostinger mailbox sends membership codes and tracking links.
 
 | Setting | Purpose |
@@ -14,11 +14,12 @@ The storefront lives under `website/bloomcare/`. The buying flow verifies access
 | `BLOOMCARE_SITE_ORIGIN` | Canonical storefront origin, `https://medieco.my` |
 | `BLOOMCARE_EWN_STAGING_PARTNER_KEY` | Warisan staging key used when checkout runs in test mode |
 | `BLOOMCARE_EWN_PRODUCTION_PARTNER_KEY` | Warisan production key used when checkout runs in live mode |
+| `BLOOMCARE_CHECKOUT_ENABLED` | Set to `true` after the site, member verification, and payment setup are ready. Leave unset to keep checkout closed. |
 | `BLOOMCARE_CHECKOUT_MODE` | `test` for genuine CHIP sandbox checkout, or `live` for production. Leave unset to close ordering while configuring it. |
 | `CHIP_TEST_API_KEY`, `CHIP_TEST_BRAND_ID` | CHIP sandbox credentials |
 | `CHIP_LIVE_API_KEY`, `CHIP_LIVE_BRAND_ID` | Live CHIP credentials |
 
-5. In staging, confirm that a consenting active test account can receive a code and proceed to the cart. Verify the unregistered branch and confirm eligibility rules for non-active statuses with AGMO. When payment testing resumes, complete one successful and one unsuccessful CHIP purchase. Verify signed callback delivery, payment return and order isolation. Test orders stay out of the fulfilment queue. Confirm the live brand offers DuitNow QR, FPX and cards at the actual checkout prices before switching to live.
+5. In staging, confirm that consenting members with `active` and `onboarding` status can receive a code and proceed to the cart. Verify the unregistered and ineligible responses. When payment testing resumes, complete one successful and one unsuccessful CHIP purchase. Verify signed callback delivery, payment return and order isolation. Test orders stay out of the fulfilment queue. Confirm the live brand offers DuitNow QR, FPX and cards at the actual checkout prices before switching to live.
 
 ## Fulfilment
 
