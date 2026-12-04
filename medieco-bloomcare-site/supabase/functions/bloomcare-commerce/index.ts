@@ -7,6 +7,7 @@ import { createTracking } from './tracking.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const mode = env('BLOOMCARE_CHECKOUT_MODE');
+const checkoutEnabled = env('BLOOMCARE_CHECKOUT_ENABLED') === 'true';
 const mediecoOrigin = 'https://medieco.my';
 const configuredOrigin = env('BLOOMCARE_SITE_ORIGIN');
 const siteOrigin = configuredOrigin && configuredOrigin !== 'https://medieco-bloomcare.vercel.app' ? configuredOrigin : mediecoOrigin;
@@ -21,15 +22,12 @@ const tracking = createTracking({ siteOrigin: mediecoOrigin, storeUrl, serviceKe
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const chipKey = env(mode === 'live' ? 'CHIP_LIVE_API_KEY' : 'CHIP_TEST_API_KEY');
 const chipBrand = env(mode === 'live' ? 'CHIP_LIVE_BRAND_ID' : 'CHIP_TEST_BRAND_ID');
-const identity = {
-  issuer: env('BLOOMCARE_EWN_ISSUER'),
-  clientId: env('BLOOMCARE_EWN_CLIENT_ID'),
-  clientSecret: env('BLOOMCARE_EWN_CLIENT_SECRET'),
-  eligibilityClaim: env('BLOOMCARE_EWN_ELIGIBILITY_CLAIM'),
-  eligibilityValue: env('BLOOMCARE_EWN_ELIGIBILITY_VALUE'),
-  cookieKey: env('BLOOMCARE_SESSION_KEY'),
-  siteOrigin,
-};
+const lookupEnvironment = mode === 'test' ? 'staging' : 'production';
+const ewn = createEwn({
+  environment: lookupEnvironment,
+  key: env(lookupEnvironment === 'staging' ? 'BLOOMCARE_EWN_STAGING_PARTNER_KEY' : 'BLOOMCARE_EWN_PRODUCTION_PARTNER_KEY'),
+  serviceKey, siteOrigin, mailer,
+});
 
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) => Response.json(data, { status, headers: { ...headers, ...extra } });
@@ -48,10 +46,10 @@ function field(value: unknown, max: number) {
 function configPresent() {
   try {
     const origin = new URL(siteOrigin);
-    return origin.protocol === 'https:' && origin.origin === siteOrigin
+    return checkoutEnabled && origin.protocol === 'https:' && origin.origin === siteOrigin
       && ['live', 'test'].includes(mode) && Boolean(chipKey) && uuid.test(chipBrand)
       && Boolean(storeUrl && serviceKey)
-      && Object.values(identity).every(Boolean);
+      && ewn.available;
   } catch {
     return false;
   }
@@ -67,8 +65,7 @@ function createServices() {
     testMode: mode === 'test',
     successCallback: new URL('/functions/v1/bloomcare-commerce/chip-callback', storeUrl).href,
   });
-  const ewn = createEwn(identity);
-  return { store, chip, ewn };
+  return { store, chip };
 }
 
 type Store = ReturnType<typeof createStore>;
@@ -168,53 +165,54 @@ async function receiveCallback(request: Request, store: Store, chip: Chip) {
   return json({ ok: true });
 }
 
-function returnAfterLogin(url: URL) {
-  const destination = url.searchParams.get('next');
-  const plan = url.searchParams.get('plan');
-  const order = url.searchParams.get('order');
-  if (destination === 'order-status') return `/bloomcare/order-status/${order && uuid.test(order) ? `?order=${order}` : ''}`;
-  if (destination === 'payment' && order && uuid.test(order)) return `/bloomcare/payment/?order=${order}`;
-  if (planId(plan)) return `/bloomcare/cart/?plan=${plan}`;
-  return '/bloomcare/#pelan';
-}
-
 Deno.serve(async request => {
   const url = new URL(request.url);
   const route = url.pathname.split('/').filter(Boolean).at(-1);
   if (tracking.match(route)) return await tracking.handle(request, route);
-  // Keep each sandbox session and return URL on the hostname the shopper chose.
   const available = configPresent();
   if (route === 'checkout-mode' && request.method === 'GET') return json({ available });
   if (route === 'test-session') return fail('not_found', 404);
-  if (!available) {
-    if (request.method === 'GET' && (route === 'login' || route === 'callback')) {
-      return redirect(new URL('/bloomcare/?signin=unavailable#pelan', mediecoOrigin));
+  if (request.method === 'GET' && (route === 'login' || route === 'callback')) {
+    const home = new URL('/bloomcare/#pelan', siteOrigin);
+    const plan = url.searchParams.get('plan');
+    const order = url.searchParams.get('order');
+    if (url.searchParams.get('next') === 'order-status') {
+      home.pathname = '/bloomcare/order-status/';
+      home.hash = '';
+      if (order && uuid.test(order)) home.searchParams.set('order', order);
+    } else if (url.searchParams.get('next') === 'payment' && order && uuid.test(order)) {
+      home.searchParams.set('view', 'payment');
+      home.searchParams.set('order', order);
+    } else if (planId(plan)) {
+      home.searchParams.set('plan', plan);
     }
-    return fail('checkout_unavailable', 503);
+    return redirect(home);
   }
+  if (!available) return fail('checkout_unavailable', 503);
   if (request.method === 'POST' && route !== 'chip-callback' && request.headers.get('origin') !== siteOrigin) {
     return fail('origin_not_allowed', 403);
   }
 
   try {
-    const { store, chip, ewn } = services ??= createServices();
+    const { store, chip } = services ??= createServices();
     if (route === 'chip-callback' && request.method === 'POST') return await receiveCallback(request, store, chip);
-    if (route === 'login' && request.method === 'GET') {
-      if (siteOrigin === mediecoOrigin && request.headers.get('x-bloomcare-site-origin') !== mediecoOrigin) {
-        return redirect(new URL('/bloomcare/api/login/' + url.search, siteOrigin));
-      }
-      const destination = returnAfterLogin(url);
-      const start = await ewn.begin(destination);
-      return redirect(start.url, start.cookie);
-    }
-    if (route === 'callback' && request.method === 'GET') {
+    if (request.method === 'POST' && (route === 'member-code' || route === 'member-verify')) {
+      const raw = await request.text();
+      if (raw.length > 1024) return fail('invalid_member_request', 400);
+      let body;
       try {
-        const login = await ewn.finish(request, url.search);
-        const to = login.denied ? '/bloomcare/?signin=ineligible#pelan' : login.destination;
-        return redirect(new URL(to, siteOrigin), login.cookie);
+        body = JSON.parse(raw);
       } catch {
-        return redirect(new URL('/bloomcare/?signin=failed#pelan', siteOrigin));
+        return fail('invalid_member_request', 400);
       }
+      const result = route === 'member-code'
+        ? await ewn.start(store, body?.email)
+        : await ewn.finish(store, request, body?.code);
+      if (typeof result === 'string') {
+        const statuses = { invalid_email: 400, try_later: 429, invalid_code: 400, not_registered: 404, member_ineligible: 403 };
+        return fail(result, statuses[result]);
+      }
+      return json({ ok: true }, 200, { 'Set-Cookie': result.cookie });
     }
     if (route === 'logout' && request.method === 'POST') {
       return json({ ok: true }, 200, { 'Set-Cookie': ewn.clearSession() });
@@ -224,7 +222,7 @@ Deno.serve(async request => {
     if (!member) return fail('sign_in_required', 401);
     if (route === 'session' && request.method === 'GET') {
       const { name, email, phone, address } = member;
-      return json({ name, email: member.email, phone, address });
+      return json({ name, email, phone, address });
     }
     if (route === 'orders' && request.method === 'GET') {
       const list = await store.list(member.id);

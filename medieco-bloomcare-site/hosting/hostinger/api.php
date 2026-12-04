@@ -28,6 +28,8 @@ $routes = [
     'login' => 'GET',
     'callback' => 'GET',
     'session' => 'GET',
+    'member-code' => 'POST',
+    'member-verify' => 'POST',
     'orders' => 'GET',
     'methods' => 'GET',
     'status' => 'GET',
@@ -68,7 +70,7 @@ if ($method === 'POST') {
 $cookies = [];
 foreach (explode(';', $_SERVER['HTTP_COOKIE'] ?? '') as $cookie) {
     $cookie = trim($cookie);
-    if (preg_match('~^__Secure-bloomcare-(login|session|tracking)=[A-Za-z0-9+/=]{1,4096}$~D', $cookie)) {
+    if (preg_match('~^__Secure-bloomcare-(login|session|tracking|member-code)=[A-Za-z0-9+/=]{1,4096}$~D', $cookie)) {
         $cookies[] = $cookie;
     }
 }
