@@ -300,3 +300,19 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
   body[data-stage="payment"]:has(.receipt-detail) .checkout-grid { display: block; }
   body[data-stage="payment"] #stage:has(.receipt-detail) { border: 0; box-shadow: none; }
 }
+
+.tracking-access { max-width: 550px; }
+#tracking-request-form { display: grid; gap: 8px; margin-top: 20px; }
+#tracking-request-form label { color: var(--navy); font-size: 14px; font-weight: 700; }
+#tracking-request-form label:not(:first-child) { margin-top: 8px; }
+#tracking-request-form input {
+  min-height: 44px;
+  min-width: 0;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--cream);
+  border: 1px solid #b7a9a3;
+  border-radius: 7px;
+  font: inherit;
+}
+#tracking-request-form .actions { margin-top: 12px; }

@@ -25,6 +25,28 @@ const shipmentStates = {
 };
 
 let currentOrder;
+let linkToken;
+
+function readLink() {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const token = fragment.get('token');
+  if (token !== null) history.replaceState(history.state, '', location.pathname + location.search);
+  return token;
+}
+const alert = el('checkout-alert');
+const accessPanel = el('tracking-access');
+const claimPanel = el('tracking-claim');
+const requestForm = el('tracking-request-form');
+const requestButton = requestForm.querySelector('button');
+const claimButton = el('tracking-claim-button');
+const signOut = el('tracking-sign-out');
+const linkUnavailable = 'Pautan semakan melalui e-mel belum tersedia. Hubungi BloomCare untuk bantuan.';
+const loadError = 'Tempahan tidak dapat dimuatkan. Sila cuba lagi.';
+
+function notice(message = '') {
+  alert.textContent = message;
+  alert.hidden = !message;
+}
 
 function carrierUrl(value) {
   try {
@@ -177,40 +199,142 @@ function showOtherOrders(orders) {
   el('tracking-orders').hidden = orders.length === 0;
 }
 
-async function render() {
-  const alert = el('checkout-alert');
+function showOrder(order, legacy = false) {
+  currentOrder = order;
+  el('tracking-title').textContent = order.name;
+  el('tracking-ref').textContent = order.delivery?.order_number ?? publicReference(order.id);
+  showTimeline(order);
+  el('tracking-receipt-action').hidden = !legacy;
+  if (legacy) el('tracking-receipt').href = path('payment', { order: order.id });
+  el('tracking-order').hidden = false;
+  if (legacy) setupLogout(signOut);
+  else signOut.onclick = async () => {
+    signOut.disabled = true;
+    try {
+      await api('tracking-logout', { body: {} });
+      window.location.replace(path('order-status'));
+    } catch {
+      signOut.disabled = false;
+      notice('Log keluar tidak berjaya. Sila cuba lagi.');
+    }
+  };
+  signOut.hidden = false;
+  accessPanel.hidden = true;
+  claimPanel.hidden = true;
+  notice();
+}
+
+async function showRequest(message = '') {
+  claimPanel.hidden = true;
+  accessPanel.hidden = false;
+  if (isOrder(requestedOrder)) el('tracking-reference-input').value = publicReference(requestedOrder);
+  notice(message);
   try {
-    if (requestedOrder && !isOrder(requestedOrder)) throw Object.assign(new Error(), { status: 404 });
-    const { orders } = await api('orders');
-    setupLogout(el('tracking-sign-out'));
-    const id = requestedOrder ?? orders[0]?.id;
-    currentOrder = id ? await api('status', { order: id }) : null;
-    if (currentOrder?.state === 'paid') {
-      el('tracking-title').textContent = currentOrder.name;
-      el('tracking-ref').textContent = currentOrder.delivery?.order_number ?? publicReference(id);
-      showTimeline(currentOrder);
-      el('tracking-receipt').href = path('payment', { order: id });
-      el('tracking-order').hidden = false;
-    } else {
-      el('tracking-empty').hidden = false;
-    }
-    showOtherOrders(orders.filter(order => order.id !== currentOrder?.id));
-    alert.hidden = true;
-  } catch (error) {
-    if (error.status === 401) {
-      const query = { view: 'orders', ...(requestedOrder && { order: requestedOrder }) };
-      window.location.replace(path('', query));
-    } else {
-      const messages = {
-        404: 'Tempahan tidak ditemui.',
-        503: 'Tempahan dalam talian belum dibuka. Sila semak semula nanti.',
-      };
-      alert.textContent = messages[error.status] ?? 'Tempahan tidak dapat dimuatkan. Sila cuba lagi.';
-    }
+    const { available } = await api('tracking-config');
+    requestButton.disabled = !available;
+    if (!available && !message) notice(linkUnavailable);
+  } catch {
+    if (!message) notice(linkUnavailable);
   }
 }
 
-render();
+requestForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  requestButton.disabled = true;
+  notice();
+  try {
+    await api('tracking-request', {
+      body: {
+        reference: el('tracking-reference-input').value,
+        email: el('tracking-email-input').value,
+      },
+    });
+    notice('Jika butiran sepadan, pautan semakan akan dihantar ke e-mel pada resit. Semak juga folder spam.');
+  } catch (error) {
+    notice(error.status === 400 ? 'Semak nombor tempahan dan alamat e-mel anda.' : linkUnavailable);
+  } finally {
+    requestButton.disabled = false;
+  }
+});
+
+claimButton.addEventListener('click', async () => {
+  claimButton.disabled = true;
+  notice();
+  try {
+    await api('tracking-claim', { body: { token: linkToken } });
+    linkToken = null;
+    showOrder(await api('tracking-order'));
+    el('tracking-title').focus();
+  } catch (error) {
+    if (error.status === 410) {
+      linkToken = null;
+      await showRequest('Pautan semakan tidak sah, telah digunakan atau tamat tempoh. Minta pautan baharu.');
+      el('tracking-access-title').focus();
+    } else if (!linkToken) {
+      await showRequest(loadError);
+    } else {
+      notice(loadError);
+      claimButton.disabled = false;
+    }
+  }
+});
+
+function showClaim(token) {
+  linkToken = token;
+  el('tracking-order').hidden = true;
+  el('tracking-orders').hidden = true;
+  signOut.hidden = true;
+  accessPanel.hidden = true;
+  claimPanel.hidden = false;
+  claimButton.disabled = false;
+  notice();
+}
+
+async function render() {
+  try {
+    const order = await api('tracking-order');
+    if (!requestedOrder || requestedOrder === order.id) {
+      showOrder(order);
+      return;
+    }
+  } catch (error) {
+    if (error.status !== 401 && error.status !== 404 && error.status !== 503) {
+      await showRequest(loadError);
+      return;
+    }
+  }
+
+  // Preserve links from receipts and payment confirmation for active checkout sessions.
+  if (isOrder(requestedOrder)) {
+    try {
+      const order = await api('status', { order: requestedOrder });
+      if (order.state === 'paid') {
+        showOrder(order, true);
+        const { orders } = await api('orders').catch(() => ({ orders: [] }));
+        showOtherOrders(orders.filter(other => other.id !== order.id));
+        return;
+      }
+    } catch {
+      // The emailed link is the fallback when the checkout session has expired.
+    }
+  }
+  await showRequest();
+}
+
+const incomingToken = readLink();
+if (location.hostname === 'medieco-bloomcare.vercel.app') {
+  const destination = new URL(location.pathname + location.search, 'https://medieco.my');
+  if (incomingToken !== null) destination.hash = new URLSearchParams({ token: incomingToken }).toString();
+  location.replace(destination);
+} else if (incomingToken !== null) {
+  showClaim(incomingToken);
+} else {
+  render();
+}
+window.addEventListener('hashchange', () => {
+  const token = readLink();
+  if (token !== null) showClaim(token);
+});
 document.addEventListener('bloomcare:language', () => {
   localizeDates();
   showMonthlyShipments(currentOrder);

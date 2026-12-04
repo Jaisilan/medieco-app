@@ -1,4 +1,4 @@
-import english from './translations.js';
+import english from './translations.js?v=tracking-links';
 
 const languageKey = 'bloomcare-language';
 const supported = ['ms', 'en'];

@@ -2,6 +2,7 @@ import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../.
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createStore } from './store.ts';
+import { createTracking } from './tracking.ts';
 
 const env = (name: string) => Deno.env.get(name) ?? '';
 const mode = env('BLOOMCARE_CHECKOUT_MODE');
@@ -10,6 +11,11 @@ const configuredOrigin = env('BLOOMCARE_SITE_ORIGIN');
 const siteOrigin = configuredOrigin && configuredOrigin !== 'https://medieco-bloomcare.vercel.app' ? configuredOrigin : mediecoOrigin;
 const storeUrl = env('SUPABASE_URL');
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
+const tracking = createTracking({
+  siteOrigin: mediecoOrigin, storeUrl, serviceKey,
+  sendKey: env('BLOOMCARE_TRACKING_RESEND_API_KEY'),
+  sender: env('BLOOMCARE_TRACKING_FROM_EMAIL'),
+});
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const chipKey = env(mode === 'live' ? 'CHIP_LIVE_API_KEY' : 'CHIP_TEST_API_KEY');
 const chipBrand = env(mode === 'live' ? 'CHIP_LIVE_BRAND_ID' : 'CHIP_TEST_BRAND_ID');
@@ -173,6 +179,7 @@ function returnAfterLogin(url: URL) {
 Deno.serve(async request => {
   const url = new URL(request.url);
   const route = url.pathname.split('/').filter(Boolean).at(-1);
+  if (tracking.match(route)) return await tracking.handle(request, route);
   // Keep each sandbox session and return URL on the hostname the shopper chose.
   const available = configPresent();
   if (route === 'checkout-mode' && request.method === 'GET') return json({ available });

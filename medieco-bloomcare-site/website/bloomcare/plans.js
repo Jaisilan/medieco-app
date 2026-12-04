@@ -56,8 +56,7 @@ function updateMemberDialog(plan) {
   }
   el('member-description').textContent = plan
     ? 'Sahkan keahlian anda untuk membuka troli dengan butiran daripada profil EWN anda.'
-    : resumePayment ? 'Log masuk dengan EWN untuk menyambung bayaran.'
-      : 'Log masuk dengan EWN untuk melihat tempahan BloomCare anda.';
+    : 'Log masuk dengan EWN untuk menyambung bayaran.';
 }
 
 function requestMember(plan, orderId) {
@@ -74,7 +73,7 @@ function requestMember(plan, orderId) {
   if (!memberDialog.open) memberDialog.showModal();
 }
 
-for (const link of document.querySelectorAll('[data-choose], [data-track-order]')) {
+for (const link of planLinks) {
   link.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -106,7 +105,10 @@ menu.addEventListener('click', (event) => {
 });
 
 const requestedPlan = params.get('plan');
-if (params.get('view') === 'orders' || resumePayment) requestMember(undefined, params.get('order'));
+if (params.get('view') === 'orders') {
+  const order = params.get('order');
+  window.location.replace(path('order-status', isOrder(order) ? { order } : {}));
+} else if (resumePayment) requestMember(undefined, params.get('order'));
 else if (Object.hasOwn(plans, requestedPlan)) requestMember(requestedPlan);
 
 if (params.has('signin')) {

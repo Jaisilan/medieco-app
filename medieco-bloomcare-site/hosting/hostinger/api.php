@@ -35,6 +35,11 @@ $routes = [
     'cart' => 'POST',
     'change-method' => 'POST',
     'pay' => 'POST',
+    'tracking-config' => 'GET',
+    'tracking-request' => 'POST',
+    'tracking-claim' => 'POST',
+    'tracking-order' => 'GET',
+    'tracking-logout' => 'POST',
 ];
 if (!isset($routes[$action])) {
     failRequest(404, 'route_not_found');
@@ -63,7 +68,7 @@ if ($method === 'POST') {
 $cookies = [];
 foreach (explode(';', $_SERVER['HTTP_COOKIE'] ?? '') as $cookie) {
     $cookie = trim($cookie);
-    if (preg_match('~^__Secure-bloomcare-(login|session)=[A-Za-z0-9+/=]{1,4096}$~D', $cookie)) {
+    if (preg_match('~^__Secure-bloomcare-(login|session|tracking)=[A-Za-z0-9+/=]{1,4096}$~D', $cookie)) {
         $cookies[] = $cookie;
     }
 }

@@ -1,6 +1,6 @@
 # BloomCare site
 
-The storefront lives under `website/bloomcare/`. The buying flow is EWN sign-in, delivery review and payment method selection in the cart, and CHIP’s hosted checkout. Verified payments create orders in the existing `medieco-core` Medieco order console. The tracker reads the member’s orders and delivery details from the server.
+The storefront lives under `website/bloomcare/`. The buying flow is EWN sign-in, delivery review and payment method selection in the cart, and CHIP’s hosted checkout. Verified payments create orders in the existing `medieco-core` Medieco order console. Semak Tempahan uses a one-time link sent to the receipt email to open a paid order and its delivery details.
 
 ## Deploy
 
@@ -36,3 +36,21 @@ The public storefront shows the three plans while ordering is closed. Configure
 AGMO's integration and the CHIP environment before enabling checkout. The
 storefront requires a verified EWN session in either payment environment.
 Use the operator sandbox for CHIP-only testing.
+
+## Semak Tempahan
+
+The tracking link flow uses the production order number and receipt email. It
+runs separately from the EWN and payment configuration. Apply the tracking link
+migration before deploying the Edge Function and site.
+
+Set both Supabase Edge Function secrets to enable link delivery:
+
+| Setting | Purpose |
+| --- | --- |
+| `BLOOMCARE_TRACKING_RESEND_API_KEY` | Resend API key with sending access |
+| `BLOOMCARE_TRACKING_FROM_EMAIL` | Sender on a verified Resend domain, for example `BloomCare <orders@medieco.my>` |
+
+Disable email link rewriting for this sender. The link is valid for 15 minutes
+and can be used once. A successful link opens a 30-minute session scoped to that
+order. After configuring delivery, verify one paid production order with an
+authorized receipt mailbox and check that a mismatched email receives no link.

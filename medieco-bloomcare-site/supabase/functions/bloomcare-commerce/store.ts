@@ -95,6 +95,14 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
         order: 'reserved_at.asc', limit: '8',
       });
     },
+    issueTrackingLink(reference: string, email: string, hash: string) {
+      return request<string | null>('rpc/bloomcare_issue_tracking_link', {}, write('POST', {
+        order_reference: reference, receipt_email: email, link_hash: hash,
+      }));
+    },
+    claimTrackingLink(hash: string) {
+      return request<string | null>('rpc/bloomcare_claim_tracking_link', {}, write('POST', { link_hash: hash }));
+    },
     async delivery(id: string) {
       const filters = {
         id: `eq.${id}`,

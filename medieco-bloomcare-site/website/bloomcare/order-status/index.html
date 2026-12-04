@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Jejak tempahan · BloomCare</title>
-  <link rel="stylesheet" href="../checkout.css?v=monthly-shipments">
-  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js"></script>
-  <script type="module" src="../tracker.js?v=public-checkout"></script>
+  <meta name="referrer" content="no-referrer">
+  <title>Semak Tempahan · BloomCare</title>
+  <link rel="stylesheet" href="../checkout.css?v=tracking-links">
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=tracking-links"></script>
+  <script type="module" src="../tracker.js?v=tracking-links"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
 </head>
@@ -26,12 +27,28 @@
     </div>
   </header>
   <main class="wrap tracker">
-    <div class="heading"><h1>Jejak tempahan</h1></div>
+    <div class="heading"><h1>Semak Tempahan</h1></div>
     <p id="checkout-alert" class="checkout-alert" role="status">Memuatkan tempahan…</p>
+    <section class="panel tracking-access" id="tracking-access" aria-labelledby="tracking-access-title" hidden>
+      <h2 id="tracking-access-title" tabindex="-1">Dapatkan pautan semakan</h2>
+      <p id="tracking-access-description">Masukkan nombor tempahan dan e-mel pada resit BloomCare anda.</p>
+      <form id="tracking-request-form" method="post">
+        <label for="tracking-reference-input">Nombor tempahan</label>
+        <input id="tracking-reference-input" type="text" placeholder="BC-…" maxlength="19" pattern="[Bb][Cc]-[A-Fa-f0-9]{16}" autocapitalize="characters" spellcheck="false" required>
+        <label for="tracking-email-input">E-mel pada resit</label>
+        <input id="tracking-email-input" type="email" autocomplete="email" maxlength="254" required>
+        <div class="actions"><button class="btn primary" type="submit" disabled>Hantar pautan semakan</button></div>
+      </form>
+    </section>
+    <section class="panel tracking-access" id="tracking-claim" aria-labelledby="tracking-claim-title" hidden>
+      <h2 id="tracking-claim-title" tabindex="-1">Status tempahan anda</h2>
+      <p>Pautan ini boleh digunakan sekali dalam masa 15 minit.</p>
+      <div class="actions"><button class="btn primary" id="tracking-claim-button" type="button">Lihat tempahan</button></div>
+    </section>
     <section class="panel tracking-panel" id="tracking-order" aria-labelledby="tracking-title" hidden>
       <div class="tracking-header">
         <div>
-          <h2 id="tracking-title"></h2>
+          <h2 id="tracking-title" tabindex="-1"></h2>
           <p id="tracking-ref"></p>
         </div>
         <p class="tracking-current" id="tracking-current" role="status"></p>
@@ -40,7 +57,7 @@
       <template id="shipping-note">
         <div class="shipping-note">
           <h3>Butiran penghantaran</h3>
-          <p>Semak butiran penghantaran daripada profil EWN anda sebelum bayaran. Pasukan BloomCare akan menghubungi anda mengenai saiz dan pilihan kandungan kotak.</p>
+          <p>Pasukan BloomCare akan menghubungi anda mengenai saiz dan pilihan kandungan kotak.</p>
           <p>Untuk pelan tajaan, pasukan program akan menguruskan agihan kepada penerima yang layak.</p>
         </div>
       </template>
@@ -53,12 +70,7 @@
         <p id="monthly-tracking-summary" data-no-translate></p>
         <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
       </section>
-      <div class="actions"><a class="textlink" id="tracking-receipt">Lihat resit</a></div>
-    </section>
-    <section class="panel" aria-labelledby="tracking-empty-heading" id="tracking-empty" hidden>
-      <h2 id="tracking-empty-heading">Tiada tempahan lagi</h2>
-      <p id="tracking-empty-message">Tempahan yang telah dibayar akan dipaparkan di sini.</p>
-      <div class="actions"><a class="btn primary" id="tracking-empty-link" href="../#pelan">Lihat semua pelan</a></div>
+      <div class="actions" id="tracking-receipt-action" hidden><a class="textlink" id="tracking-receipt">Lihat resit</a></div>
     </section>
     <details class="tracking-orders" id="tracking-orders" hidden>
       <summary>Tempahan lain</summary>
