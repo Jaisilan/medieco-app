@@ -1,6 +1,6 @@
 import { observeFloatingNav } from './floating-nav.js';
 import { plans } from './catalog.js';
-import { api, isOrder, loginPath, path } from './commerce.js';
+import { api, isOrder, path } from './commerce.js';
 
 const el = (id) => document.getElementById(id);
 const planLinks = document.querySelectorAll('[data-choose]');
@@ -22,44 +22,100 @@ function destination() {
   return path('order-status', isOrder(trackingId) ? { order: trackingId } : {});
 }
 
-async function continueWithMember() {
-  const button = el('ewn-sign-in');
-  button.disabled = true;
+const emailForm = el('member-email-form');
+const codeForm = el('member-code-form');
+const emailInput = el('member-email');
+const codeInput = el('member-code');
+const emailButton = emailForm.querySelector('button');
+const codeButton = codeForm.querySelector('button');
+let codeSent = false;
+let requestVersion = 0;
+const verificationErrors = {
+  invalid_email: 'Semak alamat e-mel berdaftar Warisan anda.',
+  invalid_code: 'Kod tidak sah atau tamat tempoh. Cuba lagi atau minta kod baharu.',
+  not_registered: 'E-mel ini belum berdaftar dengan Warisan. Daftar dan sahkan semula untuk meneruskan.',
+  member_ineligible: 'Keahlian Warisan anda belum aktif. Hubungi Warisan untuk bantuan.',
+  try_later: 'Sila tunggu sebelum meminta kod baharu.',
+};
+
+function updateMemberDialog() {
+  const available = checkoutAvailable === true;
+  emailForm.hidden = !available || codeSent;
+  codeForm.hidden = !available || !codeSent;
+  emailButton.disabled = !available;
+  codeButton.disabled = !available;
+  el('warisan-registration').hidden = !selectedPlan || codeSent;
+  el('member-title').textContent = checkoutAvailable === false ? 'Tempahan BloomCare' : 'Sahkan keahlian EWN';
+  el('member-description').textContent = checkoutAvailable === false ? unavailableMessage
+    : checkoutAvailable !== true ? 'Menyemak ketersediaan tempahan…'
+      : codeSent ? 'Masukkan kod 8 digit yang dihantar ke e-mel anda.'
+        : 'Masukkan e-mel yang anda gunakan untuk mendaftar dengan Warisan.';
+}
+
+function showVerificationError(error) {
+  dialogError.textContent = verificationErrors[error.message] ??
+    'Pengesahan Warisan belum tersedia. Sila cuba lagi kemudian.';
+  dialogError.hidden = false;
+}
+
+async function sendCode() {
+  const version = requestVersion;
+  emailButton.disabled = true;
+  el('member-resend').disabled = true;
   dialogError.hidden = true;
   try {
-    await api('session');
-    window.location.assign(destination());
+    await api('member-code', { body: { email: emailInput.value } });
+    if (version !== requestVersion) return;
+    codeSent = true;
+    codeInput.value = '';
+    updateMemberDialog();
+    codeInput.focus();
   } catch (error) {
-    if (error.status === 401 && error.message === 'sign_in_required') {
-      const order = isOrder(trackingId) ? { order: trackingId } : {};
-      window.location.assign(selectedPlan
-        ? loginPath('cart', { plan: selectedPlan })
-        : loginPath(resumePayment ? 'payment' : 'order-status', order));
-    } else {
-      dialogError.textContent = 'Tempahan dalam talian belum tersedia. Sila cuba lagi kemudian.';
-      dialogError.hidden = false;
-    }
+    if (version === requestVersion) showVerificationError(error);
   } finally {
-    button.disabled = false;
+    if (version === requestVersion) {
+      emailButton.disabled = false;
+      el('member-resend').disabled = false;
+    }
   }
 }
 
-function updateMemberDialog(plan) {
-  const signIn = el('ewn-sign-in');
-  el('warisan-registration').hidden = !plan;
-  signIn.hidden = checkoutAvailable === false;
-  signIn.disabled = checkoutAvailable !== true;
-  el('member-title').textContent = checkoutAvailable === false ? 'Tempahan BloomCare' : 'Log masuk dengan EWN';
-  if (checkoutAvailable === false) {
-    el('member-description').textContent = unavailableMessage;
-    return;
+emailForm.addEventListener('submit', event => {
+  event.preventDefault();
+  sendCode();
+});
+el('member-resend').addEventListener('click', sendCode);
+el('member-change-email').addEventListener('click', () => {
+  requestVersion++;
+  codeSent = false;
+  dialogError.hidden = true;
+  updateMemberDialog();
+  emailInput.focus();
+});
+codeForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const version = requestVersion;
+  codeButton.disabled = true;
+  dialogError.hidden = true;
+  try {
+    await api('member-verify', { body: { code: codeInput.value } });
+    if (version === requestVersion) window.location.assign(destination());
+  } catch (error) {
+    if (version !== requestVersion) return;
+    if (['not_registered', 'member_ineligible'].includes(error.message)) {
+      codeSent = false;
+      updateMemberDialog();
+    }
+    showVerificationError(error);
+  } finally {
+    if (version === requestVersion) codeButton.disabled = false;
   }
-  el('member-description').textContent = plan
-    ? 'Sahkan keahlian anda untuk membuka troli dengan butiran daripada profil EWN anda.'
-    : 'Log masuk dengan EWN untuk menyambung bayaran.';
-}
+});
 
 function requestMember(plan, orderId) {
+  requestVersion++;
+  codeSent = false;
+  el('member-resend').disabled = false;
   selectedPlan = plan;
   trackingId = orderId;
   for (const link of planLinks) {
@@ -67,10 +123,23 @@ function requestMember(plan, orderId) {
   }
   el('member-plan').textContent = plan ? plans[plan].name : '';
   el('member-plan').hidden = !plan;
-  updateMemberDialog(plan);
+  updateMemberDialog();
   dialogError.hidden = true;
 
   if (!memberDialog.open) memberDialog.showModal();
+  if (checkoutAvailable === true) emailInput.focus();
+
+  continueSession();
+}
+
+function continueSession() {
+  if (checkoutAvailable !== true) return;
+  const version = requestVersion;
+  api('session').then(() => {
+    if (memberDialog.open && version === requestVersion) window.location.assign(destination());
+  }).catch(() => {
+    // A customer without a verified session can request a code in the dialog.
+  });
 }
 
 for (const link of planLinks) {
@@ -82,8 +151,8 @@ for (const link of planLinks) {
   });
 }
 
-el('ewn-sign-in').addEventListener('click', continueWithMember);
 memberDialog.addEventListener('close', () => {
+  requestVersion++;
   if (restoreMenuFocus) menuButton.focus({ preventScroll: true });
   restoreMenuFocus = false;
 });
@@ -129,7 +198,11 @@ async function checkCheckoutAvailability() {
   } catch {
     checkoutAvailable = false;
   }
-  if (memberDialog.open) updateMemberDialog(selectedPlan);
+  if (memberDialog.open) {
+    updateMemberDialog();
+    if (checkoutAvailable) emailInput.focus();
+    continueSession();
+  }
 }
 
 checkCheckoutAvailability();

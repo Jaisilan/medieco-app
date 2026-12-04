@@ -1,93 +1,121 @@
-import * as oidc from 'npm:openid-client@6.9.1';
-import { asBytes, createCookies } from './cookies.ts';
+import { createCookies } from './cookies.ts';
+import { createMailer } from './mail.ts';
+import { createStore } from './store.ts';
 
 const encoder = new TextEncoder();
-const ewnCookie = '__Secure-bloomcare-session';
-const loginCookie = '__Secure-bloomcare-login';
-
-export type Member = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
+const sessionCookie = '__Secure-bloomcare-session';
+const challengeCookie = '__Secure-bloomcare-member-code';
+const path = '/api/partner/members/lookup-by-email';
+const urls = {
+  staging: 'https://warisan-api.staging.ws' + path,
+  production: 'https://core-api.ekosistem-warisan-negara.my' + path,
 };
 
-type Login = { verifier: string; state: string; nonce: string; destination: string };
+type Environment = keyof typeof urls;
+type Challenge = { id: string; email: string };
+type Member = { id: string; name: string; email: string; phone: string; address: string; environment: Environment };
 
-export function createEwn({
-  issuer, clientId, clientSecret, eligibilityClaim, eligibilityValue, cookieKey, siteOrigin,
-}: Record<string, string>) {
-  const raw = asBytes(cookieKey);
-  if (raw.length !== 32) throw new Error('Invalid BloomCare session key');
-  const { read, issue, clear } = createCookies(crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']));
-  const redirectUri = new URL('/bloomcare/api/callback/', siteOrigin);
-  let configuration: Promise<oidc.Configuration> | undefined;
+const text = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const asHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+const normalizeEmail = (value: unknown) => typeof value === 'string' ? value.trim().toLowerCase() : '';
 
-  function getConfiguration() {
-    configuration ??= oidc.discovery(new URL(issuer), clientId, clientSecret).catch(error => {
-      configuration = undefined;
-      throw error;
-    });
-    return configuration;
+function verificationCode() {
+  const range = 100_000_000;
+  const random = new Uint32Array(1);
+  do crypto.getRandomValues(random); while (random[0] >= Math.floor(2 ** 32 / range) * range);
+  return String(random[0] % range).padStart(8, '0');
+}
+
+export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: {
+  environment: Environment;
+  key: string;
+  serviceKey: string;
+  siteOrigin: string;
+  mailer: ReturnType<typeof createMailer>;
+}) {
+  const available = Object.hasOwn(urls, environment) && Boolean(key && serviceKey && mailer.available);
+  let cookies: ReturnType<typeof createCookies> | undefined;
+  let proofKey: Promise<CryptoKey> | undefined;
+
+  async function deriveKey(usage: string, algorithm: AesKeyGenParams | HmacKeyGenParams, operations: KeyUsage[]) {
+    const secret = await crypto.subtle.importKey('raw', encoder.encode(serviceKey), 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({
+      name: 'HKDF', hash: 'SHA-256',
+      salt: encoder.encode('medieco-warisan'),
+      info: encoder.encode(`${environment}:${siteOrigin}:${usage}`),
+    }, secret, algorithm, false, operations);
   }
 
+  function cookieJar() {
+    return cookies ??= createCookies(deriveKey('cookies', { name: 'AES-GCM', length: 256 }, ['encrypt', 'decrypt']));
+  }
+
+  async function digest(...fields: string[]) {
+    proofKey ??= deriveKey('verification', { name: 'HMAC', hash: 'SHA-256' }, ['sign']);
+    const signature = await crypto.subtle.sign('HMAC', await proofKey, encoder.encode(JSON.stringify(fields)));
+    return asHex(new Uint8Array(signature));
+  }
+
+  async function lookup(email: string): Promise<Member | 'not_registered' | 'member_ineligible'> {
+    const response = await fetch(urls[environment], {
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'X-Partner-Secret': key, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      console.error('Warisan member lookup HTTP status', response.status);
+      throw new Error('Warisan member lookup unavailable');
+    }
+    const { type, data } = await response.json();
+    if (type !== 'success' || typeof data?.member_found !== 'boolean') throw new Error('Unexpected Warisan response');
+    if (!data.member_found) return 'not_registered';
+    const memberId = text(data.member_id, 128);
+    if (!memberId || normalizeEmail(data.email) !== email) throw new Error('Unexpected Warisan member');
+    if (!['active', 'onboarding', 'inactive', 'pending_deletion'].includes(data.member_status)) {
+      throw new Error('Unexpected Warisan status');
+    }
+    if (data.member_status !== 'active') return 'member_ineligible';
+
+    const identity = await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(['warisan-partner', environment, memberId])));
+    return {
+      id: asHex(new Uint8Array(identity)), name: text(data.name, 120), email,
+      phone: text(data.phone, 32), address: '', environment,
+    };
+  }
 
   return {
-    readSession: (request: Request) => read<Member>(request, ewnCookie),
-    clearSession: () => clear(ewnCookie),
-    async begin(destination: string) {
-      const config = await getConfiguration();
-      const login = { verifier: oidc.randomPKCECodeVerifier(), state: oidc.randomState(), nonce: oidc.randomNonce(), destination };
-      const url = oidc.buildAuthorizationUrl(config, {
-        redirect_uri: redirectUri.href,
-        scope: 'openid profile email phone address',
-        code_challenge_method: 'S256',
-        code_challenge: await oidc.calculatePKCECodeChallenge(login.verifier),
-        nonce: login.nonce,
-        state: login.state,
-      });
-      return { url, cookie: await issue(loginCookie, login, 600) };
+    available,
+    async readSession(request: Request) {
+      if (!available) return null;
+      const member = await cookieJar().read<Member>(request, sessionCookie);
+      return member?.environment === environment ? member : null;
     },
+    clearSession: () => cookieJar().clear(sessionCookie),
+    async start(store: ReturnType<typeof createStore>, value: unknown) {
+      const email = normalizeEmail(value);
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'invalid_email';
+      const id = crypto.randomUUID();
+      const code = verificationCode();
+      if (!await store.issueMemberCode(id, await digest('email', email), await digest(id, code))) return 'try_later';
 
-    async finish(request: Request, params: string) {
-      const login = await read<Login>(request, loginCookie);
-      if (!login) throw new Error('EWN sign-in session expired');
-      const config = await getConfiguration();
-      const currentUrl = new URL(redirectUri);
-      currentUrl.search = params;
-      const tokens = await oidc.authorizationCodeGrant(config, currentUrl, {
-        pkceCodeVerifier: login.verifier,
-        expectedState: login.state,
-        expectedNonce: login.nonce,
-        idTokenExpected: true,
-      });
-      const claims = tokens.claims();
-      if (!claims?.sub) throw new Error('EWN subject missing');
-      const profile = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub);
-      const eligibility = profile[eligibilityClaim];
-      if (!['boolean', 'string', 'number'].includes(typeof eligibility)
-          || String(eligibility) !== eligibilityValue
-          || profile.email_verified !== true
-          || typeof profile.email !== 'string' || profile.email.length > 254
-          || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) {
-        return { destination: login.destination, cookie: clear(ewnCookie), denied: true };
-      }
-
-      const identity = await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify([claims.iss, claims.sub])));
-      const field = (value: unknown, limit: number) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
-      const address = profile.address;
-      const member = {
-        id: Array.from(new Uint8Array(identity), byte => byte.toString(16).padStart(2, '0')).join(''),
-        name: field(profile.name, 120),
-        email: profile.email,
-        phone: field(profile.phone_number, 32),
-        address: field(address?.formatted, 480) || [
-          field(address?.street_address, 220), field(address?.postal_code, 16),
-          field(address?.locality, 80), field(address?.region, 80),
-        ].filter(Boolean).join(', '),
-      };
-      return { destination: login.destination, cookie: await issue(ewnCookie, member, 1800), denied: false };
+      await mailer.send(email, 'BloomCare · Kod pengesahan / Verification code', [
+        `Kod pengesahan BloomCare anda ialah ${code}. Kod ini sah selama 10 minit.`,
+        `Your BloomCare verification code is ${code}. This code expires in 10 minutes.`,
+        'Jika anda tidak meminta kod ini, abaikan e-mel ini. / If you did not request this code, you can ignore this email.',
+      ].join('\n\n'));
+      return { cookie: await cookieJar().issue(challengeCookie, { id, email }, 600) };
+    },
+    async finish(store: ReturnType<typeof createStore>, request: Request, value: unknown) {
+      const code = text(value, 9);
+      if (!/^\d{8}$/.test(code)) return 'invalid_code';
+      const challenge = await cookieJar().read<Challenge>(request, challengeCookie);
+      if (!challenge || !await store.claimMemberCode(challenge.id, await digest(challenge.id, code))) return 'invalid_code';
+      const member = await lookup(challenge.email);
+      if (typeof member === 'string') return member;
+      return { cookie: await cookieJar().issue(sessionCookie, member, 1800) };
     },
   };
 }

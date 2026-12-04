@@ -95,6 +95,14 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
         order: 'reserved_at.asc', limit: '8',
       });
     },
+    issueMemberCode(id: string, addressHash: string, proofHash: string) {
+      return request<boolean>('rpc/bloomcare_issue_member_code', {}, write('POST', {
+        challenge_id: id, address_hash: addressHash, proof_hash: proofHash,
+      }));
+    },
+    claimMemberCode(id: string, proofHash: string) {
+      return request<boolean>('rpc/bloomcare_claim_member_code', {}, write('POST', { challenge_id: id, proof_hash: proofHash }));
+    },
     issueTrackingLink(reference: string, email: string, hash: string) {
       return request<string | null>('rpc/bloomcare_issue_tracking_link', {}, write('POST', {
         order_reference: reference, receipt_email: email, link_hash: hash,
