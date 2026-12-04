@@ -42,6 +42,7 @@ function updateMemberDialog() {
   const available = checkoutAvailable === true;
   emailForm.hidden = !available || codeSent;
   codeForm.hidden = !available || !codeSent;
+  el('member-resend').hidden = !emailInput.value;
   emailButton.disabled = !available;
   codeButton.disabled = !available;
   el('warisan-registration').hidden = !available || !selectedPlan || codeSent;
@@ -64,7 +65,11 @@ async function sendCode() {
   el('member-resend').disabled = true;
   dialogError.hidden = true;
   try {
-    await api('member-code', { body: { email: emailInput.value } });
+    await api('member-code', {
+      plan: selectedPlan,
+      order: resumePayment && isOrder(trackingId) ? trackingId : undefined,
+      body: { email: emailInput.value },
+    });
     if (version !== requestVersion) return;
     codeSent = true;
     codeInput.value = '';
@@ -112,9 +117,11 @@ codeForm.addEventListener('submit', async event => {
   }
 });
 
-function requestMember(plan, orderId) {
+function requestMember(plan, orderId, emailedCode = '') {
   requestVersion++;
-  codeSent = false;
+  codeSent = Boolean(emailedCode);
+  codeInput.value = emailedCode;
+  if (emailedCode) emailInput.value = '';
   el('member-resend').disabled = false;
   selectedPlan = plan;
   trackingId = orderId;
@@ -127,9 +134,13 @@ function requestMember(plan, orderId) {
   dialogError.hidden = true;
 
   if (!memberDialog.open) memberDialog.showModal();
-  if (checkoutAvailable === true) emailInput.focus();
+  focusMemberStep();
 
   continueSession();
+}
+
+function focusMemberStep() {
+  if (checkoutAvailable === true) (codeSent ? codeButton : emailInput).focus();
 }
 
 function continueSession() {
@@ -173,12 +184,30 @@ menu.addEventListener('click', (event) => {
   menuButton.setAttribute('aria-expanded', 'false');
 });
 
-const requestedPlan = params.get('plan');
+function takeEmailedCode() {
+  const code = new URLSearchParams(location.hash.slice(1)).get('verification-code');
+  if (code === null) return '';
+  history.replaceState(history.state, '', location.pathname + location.search);
+  return /^[0-9]{6}$/.test(code) ? code : '';
+}
+
+function openRequestedMember(emailedCode) {
+  const requestedPlan = params.get('plan');
+  if (resumePayment) requestMember(undefined, params.get('order'), emailedCode);
+  else if (Object.hasOwn(plans, requestedPlan)) requestMember(requestedPlan, undefined, emailedCode);
+}
+
+const emailedCode = takeEmailedCode();
 if (params.get('view') === 'orders') {
   const order = params.get('order');
   window.location.replace(path('order-status', isOrder(order) ? { order } : {}));
-} else if (resumePayment) requestMember(undefined, params.get('order'));
-else if (Object.hasOwn(plans, requestedPlan)) requestMember(requestedPlan);
+} else {
+  openRequestedMember(emailedCode);
+}
+window.addEventListener('hashchange', () => {
+  const code = takeEmailedCode();
+  if (code) openRequestedMember(code);
+});
 
 if (params.has('signin')) {
   const notice = el('sign-in-notice');
@@ -200,7 +229,7 @@ async function checkCheckoutAvailability() {
   }
   if (memberDialog.open) {
     updateMemberDialog();
-    if (checkoutAvailable) emailInput.focus();
+    focusMemberStep();
     continueSession();
   }
 }

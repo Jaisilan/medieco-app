@@ -95,18 +95,28 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
       return member?.environment === environment ? member : null;
     },
     clearSession: () => cookieJar().clear(sessionCookie),
-    async start(store: ReturnType<typeof createStore>, value: unknown) {
+    async start(store: ReturnType<typeof createStore>, value: unknown, verificationPage: URL) {
       const email = normalizeEmail(value);
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'invalid_email';
       const id = crypto.randomUUID();
       const code = verificationCode();
       if (!await store.issueMemberCode(id, await digest('email', email), await digest(id, code))) return 'try_later';
 
-      await mailer.send(email, 'BloomCare · Kod pengesahan / Verification code', [
-        `Kod pengesahan BloomCare anda ialah ${code}. Kod ini sah selama 10 minit.`,
-        `Your BloomCare verification code is ${code}. This code expires in 10 minutes.`,
-        'Jika anda tidak meminta kod ini, abaikan e-mel ini. / If you did not request this code, you can ignore this email.',
-      ].join('\n\n'));
+      const message = [
+        'Kod pengesahan BloomCare / BloomCare verification code',
+        code,
+        'Kod ini sah selama 10 minit. / This code expires in 10 minutes.',
+      ];
+      if (verificationPage.search) {
+        verificationPage.hash = new URLSearchParams({ 'verification-code': code }).toString();
+        message.push(
+          'Isi kod di BloomCare / Fill in the code on BloomCare',
+          verificationPage.href,
+          'Buka pautan dalam pelayar yang anda gunakan untuk meminta kod. / Open this link in the browser where you requested the code.',
+        );
+      }
+      message.push('Jika anda tidak meminta kod ini, abaikan e-mel ini. / If you did not request this code, you can ignore this email.');
+      await mailer.send(email, 'BloomCare · Kod pengesahan / Verification code', message.join('\n\n'));
       return { cookie: await cookieJar().issue(challengeCookie, { id, email }, 600) };
     },
     async finish(store: ReturnType<typeof createStore>, request: Request, value: unknown) {

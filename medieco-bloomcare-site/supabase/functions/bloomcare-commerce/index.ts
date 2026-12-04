@@ -165,6 +165,21 @@ async function receiveCallback(request: Request, store: Store, chip: Chip) {
   return json({ ok: true });
 }
 
+function memberReturnPage(plan: string | null, order: string | null, next: string | null) {
+  const home = new URL('/bloomcare/#pelan', siteOrigin);
+  if (next === 'order-status') {
+    home.pathname = '/bloomcare/order-status/';
+    home.hash = '';
+    if (order && uuid.test(order)) home.searchParams.set('order', order);
+  } else if (next === 'payment' && order && uuid.test(order)) {
+    home.searchParams.set('view', 'payment');
+    home.searchParams.set('order', order);
+  } else if (planId(plan)) {
+    home.searchParams.set('plan', plan);
+  }
+  return home;
+}
+
 Deno.serve(async request => {
   const url = new URL(request.url);
   const route = url.pathname.split('/').filter(Boolean).at(-1);
@@ -173,20 +188,7 @@ Deno.serve(async request => {
   if (route === 'checkout-mode' && request.method === 'GET') return json({ available });
   if (route === 'test-session') return fail('not_found', 404);
   if (request.method === 'GET' && (route === 'login' || route === 'callback')) {
-    const home = new URL('/bloomcare/#pelan', siteOrigin);
-    const plan = url.searchParams.get('plan');
-    const order = url.searchParams.get('order');
-    if (url.searchParams.get('next') === 'order-status') {
-      home.pathname = '/bloomcare/order-status/';
-      home.hash = '';
-      if (order && uuid.test(order)) home.searchParams.set('order', order);
-    } else if (url.searchParams.get('next') === 'payment' && order && uuid.test(order)) {
-      home.searchParams.set('view', 'payment');
-      home.searchParams.set('order', order);
-    } else if (planId(plan)) {
-      home.searchParams.set('plan', plan);
-    }
-    return redirect(home);
+    return redirect(memberReturnPage(url.searchParams.get('plan'), url.searchParams.get('order'), url.searchParams.get('next')));
   }
   if (!available) return fail('checkout_unavailable', 503);
   if (request.method === 'POST' && route !== 'chip-callback' && request.headers.get('origin') !== siteOrigin) {
@@ -205,8 +207,10 @@ Deno.serve(async request => {
       } catch {
         return fail('invalid_member_request', 400);
       }
+      const plan = url.searchParams.get('plan');
+      const verificationPage = memberReturnPage(plan, url.searchParams.get('order'), planId(plan) ? null : 'payment');
       const result = route === 'member-code'
-        ? await ewn.start(store, body?.email)
+        ? await ewn.start(store, body?.email, verificationPage)
         : await ewn.finish(store, request, body?.code);
       if (typeof result === 'string') {
         const statuses = { invalid_email: 400, try_later: 429, invalid_code: 400, not_registered: 404, member_ineligible: 403 };
