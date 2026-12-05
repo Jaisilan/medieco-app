@@ -1,0 +1,184 @@
+:root { --navy: #102c51; }
+
+.nav { background: transparent; border: 0; }
+.nav .wrap { flex-wrap: nowrap; gap: clamp(10px, 1.7vw, 24px); }
+.nav .links { color: #34465c; gap: clamp(10px, 1.55vw, 24px); }
+.nav .links a { white-space: nowrap; }
+.nav .btn { display: inline-flex; text-align: center; flex: none; }
+.nav .referral-home-link, .referral-menu-toggle { display: none; }
+.hero h1, .section-head h2, .panel h3 { color: var(--navy); }
+
+.btn {
+  border: 1px solid #a53e4a;
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(165deg, #bd4850, #a93540);
+  box-shadow: inset 0 1px 3px #ffffff36, inset 0 -3px 5px #70232e42, 0 4px 8px #8d35412c;
+}
+.btn:hover {
+  background: linear-gradient(165deg, #ae3e47, #992c38);
+}
+.btn:active { transform: translateY(1px); }
+
+.btn.secondary, .nav .btn, .referral-menu-toggle {
+  color: var(--navy);
+  border: 1px solid #102c5126;
+  background: linear-gradient(160deg, #ffffffeb, #e9eff5b8);
+  box-shadow: inset 0 2px 3px #fff9, 0 2px 5px #102c5110;
+}
+.btn.secondary:hover, .nav .btn:hover, .referral-menu-toggle:hover {
+  background: linear-gradient(160deg, #fff, #dae5ef);
+}
+.kpi > div.primary {
+  border-color: #ead0d8;
+  background: linear-gradient(145deg, #fff5f5, #f6e5eb);
+  box-shadow: inset 0 1px 0 #fff8;
+}
+.chip { min-height: 40px; }
+.chip.active {
+  background: #f4e1e7;
+  box-shadow: inset 0 2px 5px #71283d15;
+}
+.referral-hero { padding: 30px 0 22px; background: transparent; border-bottom: 0; }
+.referral-hero .wrap { display: block; }
+.community-hero-panel {
+  background: linear-gradient(135deg, #fffdfb, #fff6f8);
+  border: 1px solid #ecd6dc;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px #794b5b12;
+}
+.community-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  align-items: end;
+  gap: 16px;
+}
+.referral-copy { padding: clamp(24px, 3.3vw, 48px); padding-inline-end: 0; }
+.referral-copy .eyebrow {
+  color: var(--rose);
+  font-size: 12px;
+  letter-spacing: .18em;
+  margin-bottom: 16px;
+}
+.community-hero-grid .referral-copy h1 {
+  font-size: clamp(34px, 4.05vw, 62px);
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  margin-bottom: 19px;
+}
+.referral-copy h1 em { font-style: normal; color: var(--rose); }
+.referral-copy .referral-intro { margin-bottom: 22px; }
+.referral-copy .actions { margin-bottom: 22px; }
+.referral-copy .actions .btn { text-align: center; }
+.referral-visual img { display: block; width: 100%; height: auto; }
+.referral-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.referral-highlights > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  min-height: 102px;
+  padding: 12px;
+  border: 1px solid #f0dde3;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fff7f7, #f7e6ec);
+  box-shadow: inset 0 1px 0 #fff9;
+  color: var(--deep);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.referral-highlights svg { width: 28px; height: 28px; color: var(--rose); }
+.motivation { background: linear-gradient(145deg, #fffdfb, #fbf0f3); padding: clamp(21px, 3vw, 32px); }
+.motivation .eyebrow { margin-bottom: 4px; }
+.quote-mark { display: block; color: #bd788c; font: 64px/.82 Georgia, serif; }
+.motivation blockquote { font: 18px/1.6 Georgia, serif; margin: 0; }
+.motivation blockquote p { font: inherit; margin: 0 0 14px; }
+.motivation .quote-close { font-weight: 700; margin-bottom: 0; }
+.columns .step:last-child { margin-bottom: 0; }
+.monthly-projection { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.monthly-projection h3 { margin-bottom: 13px; }
+.monthly-projection .table-scroll:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nav.is-floating .btn, .nav.is-floating .referral-menu-toggle {
+    -webkit-backdrop-filter: blur(8px) saturate(1.15);
+    backdrop-filter: blur(8px) saturate(1.15);
+  }
+}
+@media (max-width: 1120px) {
+  .nav .wrap { justify-content: start; }
+  .nav .brand { margin-inline-end: auto; }
+  .nav .btn { display: none; }
+  .referral-menu-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 10px;
+  }
+  .nav .links {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: #fffdfb;
+    border: 1px solid #efe3e9;
+    box-shadow: 0 8px 22px #102c511f;
+    padding: 8px 18px;
+    z-index: 1;
+  }
+  .nav .links.open { display: grid; gap: 0; }
+  .nav .links .referral-home-link { display: flex; }
+  .nav .links a { display: flex; align-items: center; min-height: 44px; }
+  .nav.is-floating .links {
+    inset: calc(100% + 7px) var(--nav-gutter) auto;
+    border-radius: 14px;
+    background: #fffdfa;
+  }
+}
+@media (pointer: coarse) {
+  .chip { min-height: 44px; }
+}
+@media (max-width: 980px) {
+  .community-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .referral-copy { padding: clamp(19px, 4.9vw, 38px); }
+  .community-hero-grid .referral-copy h1 { font-size: clamp(32px, 6.2vw, 54px); }
+  .referral-visual { width: min(100%, 520px); margin-inline: auto; }
+}
+@media (max-width: 640px) {
+  .referral-hero { padding-top: 22px; }
+  .community-hero-panel { border-radius: 20px; }
+  .referral-copy .actions { flex-direction: column; }
+  .referral-highlights { gap: 6px; }
+  .referral-highlights > div { font-size: 11px; min-height: 91px; padding: 8px 5px; }
+  .referral-highlights svg { width: 22px; height: 22px; }
+}
+@media (max-width: 1020px) {
+  .nav .bloom { font-size: 22px; }
+  .nav .bloom small { font-size: 6px; }
+}
+@media (max-width: 700px) {
+  .sim-grid, .columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 375px) {
+  .nav .wrap { gap: 8px; padding-inline: 12px; }
+  .paired { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn { transition: none; }
+  .btn:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .nav.is-floating .btn, .nav.is-floating .referral-menu-toggle {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

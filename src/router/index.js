@@ -39,7 +39,7 @@ const adminRoles = [
   'product_manager',
 ]
 
-const routes = [
+const customerRoutes = [
   { path: '/', name: 'splash', component: SplashView },
   { path: '/landing', name: 'landing', component: LandingView },
   { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
@@ -58,6 +58,17 @@ const routes = [
   { path: '/settings', name: 'settings', component: SettingsView },
   { path: '/notifications', name: 'notifications', component: NotificationsView },
   
+]
+
+const routes = [
+  ...customerRoutes.map(route => ({
+    ...route,
+    path: route.path === '/' ? '/app' : '/app' + route.path,
+  })),
+  ...customerRoutes.map(({ path, name }) => ({
+    path,
+    redirect: to => ({ name, params: to.params, query: to.query, hash: to.hash }),
+  })),
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAdmin: true } },
   { path: '/admin/users', name: 'admin-users', component: AdminUsersView, meta: { requiresAdmin: true } },
   { path: '/admin/users/create', name: 'admin-create-user', component: AdminCreateUserView, meta: { requiresAdmin: true } },
@@ -69,7 +80,7 @@ const routes = [
   { path: '/admin/orders/:id', name: 'admin-order-detail', component: AdminOrderDetailView, meta: { requiresAdmin: true } },
   { path: '/admin/inventory', name: 'admin-inventory', component: AdminInventoryView, meta: { requiresAdmin: true } },
   { path: '/admin/affiliates', name: 'admin-affiliates', component: AdminAffiliatesView, meta: { requiresAdmin: true } },
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+  { path: '/:pathMatch(.*)*', redirect: { name: 'splash' } },
 ]
 
 const router = createRouter({

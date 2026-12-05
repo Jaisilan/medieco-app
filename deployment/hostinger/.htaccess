@@ -2,6 +2,18 @@
   RewriteEngine On
   RewriteBase /
 
+  # Keep BloomCare checkout on the same origin as its verification session.
+  RewriteCond %{HTTP_HOST} ^www\.medieco\.my$ [NC]
+  RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+  RewriteRule ^(bloomcare(?:/.*)?)$ https://medieco.my/$1 [R=302,L]
+
+  # Send BloomCare API calls to the same-origin bridge before the app fallback.
+  RewriteRule ^bloomcare/api/ /bloomcare/api.php [L]
+
+  # Serve the customer app and staff portal on deployments that install their shell.
+  RewriteCond %{DOCUMENT_ROOT}/app-shell.html -f
+  RewriteRule ^(?:app|admin)(?:/|$) /app-shell.html [L]
+
   # Allow existing assets and files to load normally.
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
