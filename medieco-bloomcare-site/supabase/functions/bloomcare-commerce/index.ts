@@ -125,7 +125,8 @@ async function reconcile(store: Store, order: Order, purchase: Purchase) {
   const state = ['error', 'blocked'].includes(purchase.status) ? 'failed' :
     purchase.status.startsWith('pending_') || ['hold', 'preauthorized'].includes(purchase.status) ? 'pending' : 'open';
   const canResume = changeableChipStatuses.has(purchase.status);
-  return describe(order, state, canResume ? order.checkout_url ?? undefined : undefined, canChangePaymentMethod(purchase));
+  const canChange = purchase.allowedMethods.length < 2 && canChangePaymentMethod(purchase);
+  return describe(order, state, canResume ? order.checkout_url ?? undefined : undefined, canChange);
 }
 
 async function status(store: Store, chip: Chip, order: Order) {
@@ -139,8 +140,7 @@ async function continueWithMethod(store: Store, chip: Chip, order: Order, codes:
   const details = { ...chipOrder(order), purchaseId: order.chip_purchase_id };
   const current = await chip.getPurchase(details);
 
-  const matches = current.allowedMethods.length > 0
-    && current.allowedMethods.every(code => codes.includes(code));
+  const matches = current.allowedMethods.some(code => codes.includes(code));
   if (matches || !canChangePaymentMethod(current)) {
     return reconcile(store, order, current);
   }
@@ -285,12 +285,16 @@ Deno.serve(async request => {
     }
     if (route === 'pay' && request.method === 'POST') {
       const method = body.method;
-      if (!isChipPaymentMethod(method)) return fail('payment_method_required', 400);
+      if (method !== undefined && !isChipPaymentMethod(method)) return fail('payment_method_required', 400);
       if (!['open', 'draft'].includes(order.payment_state)) return json(describe(order));
+      if (order.payment_state === 'open' && method === undefined) return json(await status(store, chip, order));
       const methods = await chip.checkoutMethods(order.amount_sen);
-      const codes = methods[method];
-      if (!codes.length) return fail('method_unavailable', 409);
-      if (order.payment_state === 'open') return json(await continueWithMethod(store, chip, order, codes));
+      const requestedCodes = method === undefined ? undefined : methods[method];
+      const codes = [...new Set(Object.values(methods).flat())];
+      if (!codes.length || requestedCodes?.length === 0) return fail('method_unavailable', 409);
+      if (order.payment_state === 'open' && requestedCodes) {
+        return json(await continueWithMethod(store, chip, order, requestedCodes));
+      }
       let reservation = await store.reserve(id);
       if (reservation === 'sold_out') {
         const expired = await store.expiredReservations();
@@ -303,7 +307,9 @@ Deno.serve(async request => {
       if (reservation === 'test_limit_reached' || reservation === 'receipt_limit_reached') return fail(reservation, 429);
       if (reservation !== 'reserved') {
         const current = await store.get(id, member.id) ?? order;
-        return json(await continueWithMethod(store, chip, current, codes));
+        return json(requestedCodes
+          ? await continueWithMethod(store, chip, current, requestedCodes)
+          : await status(store, chip, current));
       }
 
       const reserved = await store.get(id, member.id).catch(async error => {

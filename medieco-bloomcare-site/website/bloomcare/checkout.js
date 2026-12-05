@@ -8,9 +8,9 @@ const planId = params.get('plan');
 const orderId = params.get('order');
 const draftKey = (plan) => `bloomcare-cart:${plan}`;
 const paymentMethods = {
-  duitnow: ['DuitNow QR', 'Imbas kod QR dengan aplikasi bank atau e-dompet.'],
-  fpx: ['FPX', 'Pilih bank anda dan sahkan bayaran melalui perbankan dalam talian.'],
-  card: ['Kad debit atau kredit', 'Masukkan butiran kad pada halaman pembayaran selamat.'],
+  duitnow: 'DuitNow QR',
+  fpx: 'FPX',
+  card: 'Kad debit atau kredit',
 };
 
 function showPanel(heading, content) {
@@ -60,23 +60,14 @@ async function loadPaymentMethods(plan) {
   try {
     const { methods } = await api('methods', { plan });
     const available = new Set(methods);
-    for (const [id, [title, hint]] of Object.entries(paymentMethods)) {
-      const enabled = available.has(id);
-      const label = document.createElement('label');
-      label.className = 'payment-method';
-      const input = document.createElement('input');
-      Object.assign(input, { type: 'radio', name: 'method', value: id, required: enabled, disabled: !enabled });
-      const description = document.createElement('span');
+    for (const [id, title] of Object.entries(paymentMethods)) {
+      if (!available.has(id)) continue;
       const name = document.createElement('strong');
       name.textContent = title;
-      const guide = document.createElement('small');
-      guide.textContent = enabled ? hint : 'Kaedah ini belum tersedia.';
-      description.append(name, guide);
-      label.append(input, description);
-      choices.append(label);
+      choices.append(name);
     }
 
-    const anyAvailable = Object.keys(paymentMethods).some(id => available.has(id));
+    const anyAvailable = choices.childElementCount > 0;
     submit.disabled = !anyAvailable;
     retry.hidden = anyAvailable;
     status.textContent = anyAvailable ? '' : 'Tiada kaedah bayaran tersedia buat masa ini.';
@@ -120,7 +111,7 @@ async function cart() {
         <span><span>Saya bersetuju dengan</span> <a href="../terms/" target="_blank" rel="noopener">Terma dan Syarat</a>.</span>
       </label>
       <div class="actions"><button class="btn primary" id="checkout-submit" type="submit" disabled>Teruskan ke Bayaran</button></div>
-      <p class="review-note">Lengkapkan bayaran anda di halaman pembayaran selamat.</p>
+      <p class="review-note">Pilih kaedah bayaran di halaman pembayaran selamat.</p>
     </form>
   `);
   const form = el('delivery-form');
@@ -142,8 +133,7 @@ async function cart() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const submit = el('checkout-submit');
-    const method = new FormData(form).get('method');
-    if (!Object.hasOwn(paymentMethods, method)) return;
+    if (submit.disabled) return;
     submit.disabled = true;
     alert('');
     try {
@@ -153,18 +143,17 @@ async function cart() {
       };
       let order = await api('cart', { body: { id, ...details } });
       try {
-        let payment = await requestPayment(order.id, method);
+        let payment = await requestPayment(order.id);
         if (payment.state === 'closed') {
           id = crypto.randomUUID();
           rememberDraft(id);
           order = await api('cart', { body: { id, ...details } });
-          payment = await requestPayment(order.id, method);
+          payment = await requestPayment(order.id);
         }
         window.location.assign(payment.checkoutUrl ?? path('payment', { order: order.id }));
       } catch (error) {
         if (error.message === 'method_unavailable') {
           await loadPaymentMethods(planId);
-          alert('Kaedah bayaran yang dipilih tidak lagi tersedia. Pilih kaedah lain.');
         } else if (error.message === 'sold_out') {
           alert('Had pakej telah dicapai');
           submit.disabled = false;
@@ -194,8 +183,8 @@ function rememberDraft(id) {
   }
 }
 
-function requestPayment(id, method) {
-  return api('pay', { body: { id, method, language: document.documentElement.lang } });
+function requestPayment(id) {
+  return api('pay', { body: { id, language: document.documentElement.lang } });
 }
 
 function paymentResult(order, paid) {

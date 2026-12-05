@@ -278,6 +278,7 @@ export default {
   "Kaedah bayaran belum dapat disemak. Sila cuba lagi.": "Could not check payment methods. Please try again.",
   "Teruskan ke Bayaran": "Continue to Payment",
   "Lengkapkan bayaran anda di halaman pembayaran selamat.": "Complete your payment on the secure payment page.",
+  "Pilih kaedah bayaran di halaman pembayaran selamat.": "Choose your payment method on the secure payment page.",
   "Bayaran ujian disahkan. Resit ujian anda tersedia.": "Test payment confirmed. Your test receipt is available.",
   "Bayaran disahkan. Resit anda tersedia.": "Payment confirmed. Your receipt is available.",
   "Bayaran belum diterima. Anda boleh cuba lagi.": "Payment hasn’t been received. You can try again.",
