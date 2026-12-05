@@ -7,12 +7,22 @@
   "redirects": [
     {
       "source": "/",
-      "destination": "/bloomcare/",
+      "destination": "https://medieco.my/bloomcare/",
       "permanent": false
     },
     {
       "source": "/bloomcare/team-test/",
-      "destination": "/bloomcare/",
+      "destination": "https://medieco.my/bloomcare/",
+      "permanent": false
+    },
+    {
+      "source": "/bloomcare/",
+      "destination": "https://medieco.my/bloomcare/",
+      "permanent": false
+    },
+    {
+      "source": "/bloomcare/:path+/",
+      "destination": "https://medieco.my/bloomcare/:path+/",
       "permanent": false
     }
   ],
