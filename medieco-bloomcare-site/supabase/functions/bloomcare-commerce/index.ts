@@ -75,6 +75,10 @@ type Purchase = Awaited<ReturnType<Chip['getPurchase']>>;
 const changeableChipStatuses = new Set(['created', 'sent', 'viewed', 'overdue', 'error', 'blocked']);
 let verificationKey: Promise<CryptoKey> | undefined;
 
+function canChangePaymentMethod(purchase: Purchase) {
+  return changeableChipStatuses.has(purchase.status) || purchase.awaitingDuitNow;
+}
+
 async function validSignature(chip: Chip, raw: ArrayBuffer, signature: string) {
   if (!/^[A-Za-z0-9+/=]{128,1024}$/.test(signature)) return false;
   verificationKey ??= chip.getPublicKey().then(pem => {
@@ -121,7 +125,7 @@ async function reconcile(store: Store, order: Order, purchase: Purchase) {
   const state = ['error', 'blocked'].includes(purchase.status) ? 'failed' :
     purchase.status.startsWith('pending_') || ['hold', 'preauthorized'].includes(purchase.status) ? 'pending' : 'open';
   const canResume = changeableChipStatuses.has(purchase.status);
-  return describe(order, state, canResume ? order.checkout_url ?? undefined : undefined, canResume);
+  return describe(order, state, canResume ? order.checkout_url ?? undefined : undefined, canChangePaymentMethod(purchase));
 }
 
 async function status(store: Store, chip: Chip, order: Order) {
@@ -137,12 +141,12 @@ async function continueWithMethod(store: Store, chip: Chip, order: Order, codes:
 
   const matches = current.allowedMethods.length > 0
     && current.allowedMethods.every(code => codes.includes(code));
-  if (matches || !changeableChipStatuses.has(current.status)) {
+  if (matches || !canChangePaymentMethod(current)) {
     return reconcile(store, order, current);
   }
 
   // A different method gets a new checkout only once CHIP says the old
-  // purchase is closed. Paid or processing purchases are reconciled first.
+  // purchase is closed, including when CHIP is waiting for a DuitNow scan.
   const cancelled = await chip.cancelPurchase(details);
   if (changeableChipStatuses.has(cancelled.status)) throw new Error('CHIP did not close the prior purchase');
   return reconcile(store, order, cancelled);
@@ -275,7 +279,7 @@ Deno.serve(async request => {
       if (order.payment_state !== 'open' || !order.chip_purchase_id) return json(describe(order));
       const details = { ...chipOrder(order), purchaseId: order.chip_purchase_id };
       const current = await chip.getPurchase(details);
-      if (!changeableChipStatuses.has(current.status)) return json(await reconcile(store, order, current));
+      if (!canChangePaymentMethod(current)) return json(await reconcile(store, order, current));
       const cancelled = await chip.cancelPurchase(details);
       return json(await reconcile(store, order, cancelled));
     }

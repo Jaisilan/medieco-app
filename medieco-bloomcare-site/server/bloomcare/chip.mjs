@@ -118,6 +118,9 @@ export function createChipClient({
       purchaseId,
       status: purchase.status,
       allowedMethods,
+      awaitingDuitNow: purchase.status === 'pending_execute' && !purchase.payment
+        && !purchase.transaction_data?.payment_method
+        && allowedMethods.length === 1 && allowedMethods[0] === 'dnqr',
       checkoutUrl: purchase.checkout_url ? hostedCheckout(purchase.checkout_url) : undefined,
       paymentMethod: /^[a-z\d_-]{1,60}$/i.test(purchase.transaction_data?.payment_method ?? '')
         ? purchase.transaction_data.payment_method : 'chip',
