@@ -135,7 +135,6 @@ dd { margin: 0; font-weight: 700; color: var(--navy); white-space: nowrap; }
 .btn.primary:hover { background: #9e343b; }
 .panel .message { padding: 10px 12px; border-radius: 6px; background: #f8ebe6; color: #6e4640; }
 .panel .verified { background: #eef3eb; color: var(--green); }
-footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0; }
 @media (max-width: 650px) {
   .checkout-grid { grid-template-columns: 1fr; }
   .panel, .summary { grid-area: auto; }
@@ -217,7 +216,6 @@ footer { background: var(--navy); color: white; font-size: 12px; padding: 18px 0
 .tracking-orders ul { padding-left: 21px; }
 .tracking-orders li + li { margin-top: 9px; }
 
-.checkout-footer { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .payment-methods {
   display: grid;
   gap: 8px;

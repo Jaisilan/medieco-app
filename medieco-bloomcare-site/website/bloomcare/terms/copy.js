@@ -272,7 +272,6 @@ export default {
   "en": {
     "Inisiatif kolaborasi komuniti · Ekosistem Warisan Negara": "Community collaboration initiative · Ekosistem Warisan Negara",
     "Kembali ke laman EWN ↗": "Return to EWN website ↗",
-    "Inisiatif penjagaan komuniti bersama Ekosistem Warisan Negara.": "Community care initiative with Ekosistem Warisan Negara.",
     "Dokumen terma asal dalam Bahasa Inggeris / Original English terms": "Original English terms"
   }
 };
