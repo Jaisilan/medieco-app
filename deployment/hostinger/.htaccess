@@ -2,6 +2,12 @@
   RewriteEngine On
   RewriteBase /
 
+  RewriteRule ^period-box(?:/.*)?$ - [G,L,NC]
+
+  # The public homepage is separate from the customer app shell.
+  RewriteCond %{DOCUMENT_ROOT}/medieco-home.html -f
+  RewriteRule ^(?:index\.html)?$ /medieco-home.html [L]
+
   # Keep BloomCare checkout on the same origin as its verification session.
   RewriteCond %{HTTP_HOST} ^www\.medieco\.my$ [NC]
   RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
@@ -19,7 +25,11 @@
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # Vue Router history-mode fallback.
+  # Keep legacy customer links on the same app build as /app.
+  RewriteCond %{DOCUMENT_ROOT}/app-shell.html -f
+  RewriteRule ^ /app-shell.html [L]
+
+  # Vue Router history-mode fallback for builds with only index.html.
   RewriteRule ^ index.html [L]
 </IfModule>
 
