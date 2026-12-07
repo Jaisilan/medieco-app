@@ -4,6 +4,9 @@
 
   RewriteRule ^period-box(?:/.*)?$ - [G,L,NC]
 
+  # Forward old sign-in links to the app's sign-in page.
+  RewriteRule ^landing/?$ /app/landing [R=302,L]
+
   # The public homepage is separate from the customer app shell.
   RewriteCond %{DOCUMENT_ROOT}/medieco-home.html -f
   RewriteRule ^(?:index\.html)?$ /medieco-home.html [L]
