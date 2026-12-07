@@ -1,4 +1,4 @@
-import english from './translations.js?v=hosted-payment';
+import english from './translations.js?v=referrer-name';
 
 const languageKey = 'bloomcare-language';
 const supported = ['ms', 'en'];

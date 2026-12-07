@@ -99,6 +99,8 @@ async function cart() {
       <label for="delivery-address">Alamat penghantaran</label>
       <textarea id="delivery-address" name="address" rows="3" autocomplete="street-address" maxlength="480" minlength="10" required aria-describedby="address-hint"></textarea>
       <p id="address-hint">Sertakan poskod, bandar dan negeri. Perubahan hanya untuk tempahan ini.</p>
+      <label for="referrer-name">Nama perujuk</label>
+      <input id="referrer-name" name="referrerName" type="text" maxlength="120" required>
       <p>Pasukan BloomCare akan menghubungi anda untuk mengesahkan saiz dan kandungan kotak.</p>
       <fieldset class="payment-methods">
         <legend>Kaedah bayaran</legend>
@@ -134,12 +136,18 @@ async function cart() {
     event.preventDefault();
     const submit = el('checkout-submit');
     if (submit.disabled) return;
+    const referrerName = form.elements.referrerName.value.trim();
+    if (!referrerName) {
+      alert('Masukkan nama perujuk untuk meneruskan.');
+      form.elements.referrerName.focus();
+      return;
+    }
     submit.disabled = true;
     alert('');
     try {
       const details = {
         plan: planId, name: form.elements.name.value, phone: form.elements.phone.value,
-        address: form.elements.address.value, termsAccepted: form.elements.terms.checked,
+        address: form.elements.address.value, referrerName, termsAccepted: form.elements.terms.checked,
       };
       let order = await api('cart', { body: { id, ...details } });
       try {
@@ -154,6 +162,10 @@ async function cart() {
       } catch (error) {
         if (error.message === 'method_unavailable') {
           await loadPaymentMethods(planId);
+        } else if (error.message === 'referrer_name_required') {
+          alert('Masukkan nama perujuk untuk meneruskan.');
+          form.elements.referrerName.focus();
+          submit.disabled = false;
         } else if (error.message === 'sold_out') {
           alert('Had pakej telah dicapai');
           submit.disabled = false;
@@ -167,6 +179,10 @@ async function cart() {
       }
     } catch (error) {
       if (error.status === 401) requireLogin('cart', { plan: planId });
+      else if (error.message === 'referrer_name_required') {
+        alert('Masukkan nama perujuk untuk meneruskan.');
+        form.elements.referrerName.focus();
+      }
       else alert(error.status === 400
         ? 'Semak nama, nombor telefon dan alamat penghantaran anda.'
         : 'Butiran tempahan belum dapat disimpan. Sila cuba lagi.');

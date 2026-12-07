@@ -7,6 +7,7 @@ type Order = {
   quantity: number;
   member_id: string;
   email: string;
+  referrer_name: string | null;
   payment_state: string;
   chip_purchase_id: string | null;
   checkout_url: string | null;

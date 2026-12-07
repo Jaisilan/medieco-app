@@ -34,6 +34,8 @@ export default {
   "Pasukan BloomCare akan menghubungi anda untuk mengesahkan saiz dan kandungan kotak.": "The BloomCare team will call you to confirm sizes and box contents.",
   "Saya bersetuju dengan": "I agree to the",
   "Semak nama, nombor telefon dan alamat penghantaran anda.": "Check your name, phone number and delivery address.",
+  "Nama perujuk": "Referrer name",
+  "Masukkan nama perujuk untuk meneruskan.": "Enter your referrer’s name to continue.",
   "Butiran tempahan belum dapat disimpan. Sila cuba lagi.": "Could not save your order details. Please try again.",
   "Pasukan BloomCare akan menghubungi anda mengenai saiz dan pilihan kandungan kotak.": "The BloomCare team will call you about sizes and box contents.",
   "Tempahan anda telah disahkan.": "Your order has been confirmed.",

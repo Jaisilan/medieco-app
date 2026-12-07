@@ -247,20 +247,24 @@ Deno.serve(async request => {
       const name = field(body.name, 120);
       const phone = field(body.phone, 32);
       const address = field(body.address, 480);
+      const referrerName = field(body.referrerName, 120);
       if (typeof id !== 'string' || !uuid.test(id) || !planId(plan) || !name
           || !/^\+?[\d ().-]{7,32}$/.test(phone) || phone.replace(/\D/g, '').length < 7
           || address.length < 10 || body.termsAccepted !== true) {
         return fail('invalid_cart', 400);
       }
+      if (!referrerName) return fail('referrer_name_required', 400);
       await store.insert({
         id, plan, plan_name: plans[plan].name,
         amount_sen: plans[plan].price * 100, quantity: plans[plan].count,
-        member_id: member.id, name, email: member.email, phone, address,
+        member_id: member.id, name, email: member.email, phone, address, referrer_name: referrerName,
       });
       const order = await store.get(id, member.id);
       if (!order) return fail('order_missing', 404);
       if (order.plan !== plan) return fail('cart_changed', 409);
-      await store.update(order.id, { payment_state: 'eq.draft' }, { name, email: member.email, phone, address });
+      await store.update(order.id, { payment_state: 'eq.draft' }, {
+        name, email: member.email, phone, address, referrer_name: referrerName,
+      });
       return json(describe(order));
     }
 
@@ -287,6 +291,7 @@ Deno.serve(async request => {
       const method = body.method;
       if (method !== undefined && !isChipPaymentMethod(method)) return fail('payment_method_required', 400);
       if (!['open', 'draft'].includes(order.payment_state)) return json(describe(order));
+      if (order.payment_state === 'draft' && !order.referrer_name) return fail('referrer_name_required', 400);
       if (order.payment_state === 'open' && method === undefined) return json(await status(store, chip, order));
       const methods = await chip.checkoutMethods(order.amount_sen);
       const requestedCodes = method === undefined ? undefined : methods[method];
