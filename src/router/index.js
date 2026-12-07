@@ -69,6 +69,7 @@ const routes = [
     path,
     redirect: to => ({ name, params: to.params, query: to.query, hash: to.hash }),
   })),
+  { path: '/admin/login', name: 'admin-login', component: LandingView, props: { staffSignIn: true } },
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAdmin: true } },
   { path: '/admin/users', name: 'admin-users', component: AdminUsersView, meta: { requiresAdmin: true } },
   { path: '/admin/users/create', name: 'admin-create-user', component: AdminCreateUserView, meta: { requiresAdmin: true } },
@@ -95,7 +96,7 @@ router.beforeEach(async (to) => {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user) return '/landing'
+  if (!user) return { name: 'admin-login' }
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -105,7 +106,7 @@ router.beforeEach(async (to) => {
 
   if (!profile || profile.status === 'suspended') {
     await supabase.auth.signOut()
-    return '/landing'
+    return { name: 'admin-login' }
   }
 
   if (!adminRoles.includes(profile.role)) {
