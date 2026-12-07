@@ -10,9 +10,9 @@
 </style><link rel="stylesheet" href="../locale.css">
 <link rel="stylesheet" href="../floating-nav.css">
 <link rel="stylesheet" href="../wordmark.css">
-<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="look.css?v=monthly-payouts">
 <meta name="robots" content="noindex, nofollow">
-<script type="module" src="referral.js"></script>
+<script type="module" src="referral.js?v=monthly-payouts"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
   <link rel="stylesheet" href="/bloomcare/footer.css">
@@ -41,20 +41,124 @@
 </div>
 </div>
 
-<div class="stats"><div class="wrap"><div><b>RM480</b><span>Harga satu pakej tahunan</span></div><div><b>12 bulan</b><span>Penghantaran penjagaan bulanan</span></div><div><b>3 peringkat</b><span>Ganjaran rujukan produk</span></div><div><b>6 bulan</b><span>Kitaran bayaran cadangan</span></div></div></div>
-<section class="muted-section" id="cara"><div class="wrap"><div class="section-head"><p class="eyebrow">CARA GANJARAN DIKIRA</p><h2>Satu pembelian. Tiga peringkat.</h2><p>Cadangan dana maksimum RM240 bagi setiap pakej tahunan yang layak. Kadar ganjaran mengikut peringkat rujukan ditunjukkan di bawah.</p></div><div class="cards"><div class="rate-card"><span class="num">PERINGKAT 01 · LANGSUNG</span><h3>Pelanggan yang anda rujuk</h3><p>Apabila kenalan membeli pakej yang layak.</p><div class="rate">RM180 <span>/ tahun</span></div><div class="bottom"><b>RM90</b> / 6 bulan · <b>RM15</b> / bulan</div></div><div class="rate-card"><span class="num">PERINGKAT 02 · TIDAK LANGSUNG</span><h3>Pelanggan kepada pelanggan anda</h3><p>Apabila pelanggan langsung anda merujuk pembelian produk.</p><div class="rate">RM48 <span>/ tahun</span></div><div class="bottom"><b>RM24</b> / 6 bulan · <b>RM4</b> / bulan</div></div><div class="rate-card"><span class="num">PERINGKAT 03 · LANJUTAN</span><h3>Rujukan generasi seterusnya</h3><p>Apabila pelanggan peringkat 2 merujuk pembelian produk.</p><div class="rate">RM12 <span>/ tahun</span></div><div class="bottom"><b>RM6</b> / 6 bulan · <b>RM1</b> / bulan</div></div></div></div></section>
-<section id="simulator"><div class="wrap"><div class="section-head"><p class="eyebrow">SIMULATOR PENDAPATAN</p><h2>Rancang rangkaian anda.</h2><p>Masukkan jualan sebenar yang anda jangkakan. Pilih berapa ramai pelanggan yang merujuk orang lain, tanpa menganggap semua pelanggan akan aktif.</p></div><div class="sim-grid"><div class="panel"><h3>Andaian jualan</h3><p class="sub">Satu jualan = satu pakej tahunan yang dibayar dan disahkan.</p><div class="presets" id="presets"><button class="chip" data-preset="custom">Tersuai</button><button class="chip active" data-preset="starter">Permulaan</button><button class="chip" data-preset="growth">Pertumbuhan</button><button class="chip" data-preset="network">Rangkaian 60</button></div>
-<div class="control"><label for="d-num">Peringkat 1 · Pelanggan langsung <input id="d-num" max="200" min="0" type="number" value="3"/></label><input aria-label="Pelanggan langsung" id="d" max="200" min="0" type="range" value="3"/><small>Semua pembelian yang anda rujuk sendiri.</small></div>
-<div class="paired"><div class="control"><label for="a-num">Pelanggan L1 yang aktif <input id="a-num" max="3" min="0" type="number" value="3"/></label><input aria-label="Pelanggan L1 aktif" id="a" max="3" min="0" type="range" value="3"/><small>Daripada pelanggan langsung.</small></div><div class="control"><label for="s-num">Jualan setiap pelanggan aktif <input id="s-num" max="50" min="0" type="number" value="3"/></label><input aria-label="Jualan L2 setiap pelanggan aktif" id="s" max="50" min="0" type="range" value="3"/><small>Menentukan jumlah L2.</small></div></div>
-<div class="paired"><div class="control"><label for="b-num">Pelanggan L2 yang aktif <input id="b-num" max="9" min="0" type="number" value="9"/></label><input aria-label="Pelanggan L2 aktif" id="b" max="9" min="0" type="range" value="9"/><small>Daripada pembelian L2.</small></div><div class="control"><label for="t-num">Jualan setiap pelanggan aktif <input id="t-num" max="50" min="0" type="number" value="3"/></label><input aria-label="Jualan L3 setiap pelanggan aktif" id="t" max="50" min="0" type="range" value="3"/><small>Menentukan jumlah L3.</small></div></div>
-<div class="control"><label for="schedule">Jadual pembelian</label><select id="schedule"><option value="1">Semua bermula pada bulan 1</option><option value="3">Berperingkat selama 3 bulan</option><option value="6">Berperingkat selama 6 bulan</option><option value="12">Berperingkat selama 12 bulan</option></select><small>Unjuran mengagihkan pembelian setiap peringkat sepanjang tempoh dipilih; bukan ramalan tarikh jualan sebenar.</small></div>
-<div class="control"><label for="q-num">Pembelian kekal layak <input id="q-num" max="100" min="0" type="number" value="100"/></label><input aria-label="Peratus pembelian kekal layak" id="q" max="100" min="0" type="range" value="100"/><small>Peratus anggaran pembelian layak untuk tempoh penuh; bilangan dibundarkan ke bawah.</small></div><button class="btn secondary" id="reset">Tetapkan semula</button></div>
-<div class="panel"><div class="result-top"><div><h3>Unjuran ganjaran anda</h3><p class="sub">Berdasarkan kadar RM15 / RM4 / RM1 sebulan.</p></div><span class="live">● Simulasi langsung</span></div><div class="kpi"><div class="primary"><span>Jumlah sepanjang hayat kohort</span><b id="annual">RM1,296</b><small>12 bulan bagi setiap pembelian</small></div><div><span>Bayaran diterima dalam 12 bulan pertama</span><b id="year1">RM1,296</b><small>Jadual pembayaran sebenar mengikut andaian</small></div><div><span>Ganjaran bulanan ketika semua aktif*</span><b id="monthly">RM108</b><small>*Kadar setara, bukan bayaran bulanan</small></div><div><span>Jumlah pembelian layak</span><b id="network-count">39</b><small id="rawcount">39 pembelian dirancang</small></div></div>
-<div class="network"><div class="network-top"><b>Struktur rujukan anda</b><small>Ganjaran 12 bulan / jualan</small></div><div class="tree-root">ANDA<br/><small>Pelanggan</small></div><div class="tree-line"></div><div class="tree-row"><span class="circle">01</span><div><b id="l1-label">3 pelanggan langsung</b><small id="l1-detail">3 × RM180 setahun</small></div><strong id="l1-pay">RM540</strong></div><div class="tree-line"></div><div class="tree-row"><span class="circle">02</span><div><b id="l2-label">9 pembelian Peringkat 2</b><small id="l2-detail">3 perujuk × 3 jualan</small></div><strong id="l2-pay">RM432</strong></div><div class="tree-line"></div><div class="tree-row"><span class="circle">03</span><div><b id="l3-label">27 pembelian Peringkat 3</b><small id="l3-detail">9 perujuk × 3 jualan</small></div><strong id="l3-pay">RM324</strong></div></div><div class="sum-note">Semua pelanggan boleh menikmati produk tanpa merujuk sesiapa. Ganjaran hanya dikira daripada pembelian produk yang layak, bukan pendaftaran atau perekrutan semata-mata.</div><p class="fine" id="netcost">Perbandingan dengan harga pakej sendiri RM480: lebihan ganjaran RM816 sebelum kos/cukai. Bukan keuntungan yang dijamin.</p></div></div>
-<div class="panel projection"><div class="projection-head"><div><h3>Unjuran pembayaran · 24 bulan</h3><p class="sub">Setiap pembelian membentuk kohort 12 bulan. Bayaran pada bulan ke-6 dan ke-12 kohort.</p></div><div class="actions"><button class="btn secondary" id="export">Eksport CSV</button><button class="btn secondary" id="print-projection">Cetak</button></div></div><div class="projection-summary"><div><small>Bayaran bulan 1–6</small><b id="six1">RM648</b></div><div><small>Bayaran bulan 7–12</small><b id="six2">RM648</b></div><div><small>Bayaran selepas bulan 12</small><b id="after12">RM0</b></div></div><div class="legend"><span><i style="background:#e5a9b9"></i>Ganjaran terakru</span><span><i style="background:#9c4563"></i>Bayaran diterima</span></div><svg aria-label="Carta unjuran ganjaran dan pembayaran bulanan" class="chart" id="chart" role="img" viewBox="0 0 900 250"></svg><div class="monthly-projection"><h3>Lihat jadual bulanan lengkap</h3><div class="table-scroll" role="region" aria-label="Lihat jadual bulanan lengkap" tabindex="0"><table><thead><tr><th>Bulan</th><th>Pembelian baru</th><th>Ganjaran terakru</th><th>Bayaran</th><th>Baki belum dibayar</th></tr></thead><tbody id="months"></tbody></table></div></div><p class="fine">Andaian: bayaran enam bulanan bagi setiap kohort, tiada penjualan semula, pembaharuan, fi, cukai atau bayaran tertunggak dimodelkan. Jadual sebenar tertakluk kepada terma dan pengesahan program.</p></div></div></section>
+<div class="stats"><div class="wrap"><div><b>RM480</b><span>Harga satu pakej tahunan</span></div><div><b>12 bulan</b><span>Penghantaran penjagaan bulanan</span></div><div><b>3 peringkat</b><span>Ganjaran rujukan produk</span></div><div><b>Bulanan</b><span>Kitaran bayaran cadangan</span></div></div></div>
+<section class="muted-section" id="cara"><div class="wrap"><div class="section-head"><p class="eyebrow">CARA GANJARAN DIKIRA</p><h2>Satu pembelian. Tiga peringkat.</h2><p>Cadangan dana maksimum RM240 bagi setiap pakej tahunan yang layak. Kadar ganjaran mengikut peringkat rujukan ditunjukkan di bawah.</p></div><div class="cards"><div class="rate-card"><span class="num">PERINGKAT 01 · LANGSUNG</span><h3>Pelanggan yang anda rujuk</h3><p>Apabila kenalan membeli pakej yang layak.</p><div class="rate">RM180 <span>/ tahun</span></div><div class="bottom"><b>RM15</b> / bulan</div></div><div class="rate-card"><span class="num">PERINGKAT 02 · TIDAK LANGSUNG</span><h3>Pelanggan kepada pelanggan anda</h3><p>Apabila pelanggan langsung anda merujuk pembelian produk.</p><div class="rate">RM48 <span>/ tahun</span></div><div class="bottom"><b>RM4</b> / bulan</div></div><div class="rate-card"><span class="num">PERINGKAT 03 · LANJUTAN</span><h3>Rujukan generasi seterusnya</h3><p>Apabila pelanggan peringkat 2 merujuk pembelian produk.</p><div class="rate">RM12 <span>/ tahun</span></div><div class="bottom"><b>RM1</b> / bulan</div></div></div></div></section>
+<section id="simulator">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">SIMULATOR PENDAPATAN</p>
+      <h2>Rancang rangkaian anda.</h2>
+      <p>Unjurkan ganjaran daripada jualan bulanan yang layak dalam tiga peringkat rujukan.</p>
+    </div>
+
+    <div class="sim-grid">
+      <form class="panel" id="projection-settings">
+        <h3>Andaian jualan</h3>
+        <p class="sub">Satu jualan = satu pakej tahunan yang dibayar dan disahkan.</p>
+        <div class="control">
+          <label for="sales-mode">Model jualan</label>
+          <select id="sales-mode" aria-describedby="mode-help">
+            <option value="duplicate">Rangkaian berkembang setiap bulan</option>
+            <option value="fixed">Jumlah jualan tetap setiap bulan</option>
+          </select>
+          <p class="sub" id="mode-help"></p>
+        </div>
+        <div class="control">
+          <label for="sales-l1">Jualan langsung anda sebulan</label>
+          <input id="sales-l1" type="number" min="0" max="100" step="1" value="1" required>
+        </div>
+        <div class="control">
+          <label for="sales-l2" id="label-l2">Jualan bulanan setiap ahli Peringkat 1</label>
+          <input id="sales-l2" type="number" min="0" max="100" step="1" value="1" required>
+        </div>
+        <div class="control">
+          <label for="sales-l3" id="label-l3">Jualan bulanan setiap ahli Peringkat 2</label>
+          <input id="sales-l3" type="number" min="0" max="100" step="1" value="1" required>
+        </div>
+        <div class="control">
+          <label for="selling-months">Tempoh jualan aktif (bulan)</label>
+          <input id="selling-months" type="number" min="1" max="60" step="1" value="12" required>
+        </div>
+        <p class="notice" id="projection-error" role="status" hidden>Masukkan nombor bulat 0–100 untuk jualan dan 1–60 untuk tempoh jualan.</p>
+        <button class="btn secondary" id="reset-projection" type="button">Tetapkan semula</button>
+      </form>
+
+      <div class="panel" id="projection-results">
+        <h3>Unjuran ganjaran anda</h3>
+        <p class="sub">Berdasarkan kadar RM15 / RM4 / RM1 sebulan.</p>
+        <div class="kpi">
+          <div class="primary"><span>Jumlah ganjaran kasar</span><b id="projection-total">—</b></div>
+          <div><span>Bayaran semasa tempoh jualan</span><b id="projection-during">—</b></div>
+          <div><span>Bayaran selepas tempoh jualan</span><b id="projection-after">—</b></div>
+          <div><span>Bayaran bulanan tertinggi</span><b id="projection-peak">—</b><small id="projection-peak-month"></small></div>
+          <div><span>Jumlah jualan langsung anda</span><b id="projection-direct">—</b></div>
+          <div><span>Jumlah jualan seluruh rangkaian</span><b id="projection-network">—</b></div>
+        </div>
+        <div class="projection-summary">
+          <div><small>Bayaran pertama</small><b id="first-payout">—</b></div>
+          <div><small>Jualan berakhir</small><b id="last-selling-month">—</b></div>
+          <div><small>Bayaran terakhir</small><b id="last-payout">—</b></div>
+        </div>
+        <p class="sub payout-example">Jualan bulan 1 dibayar pada bulan 3–14. Jualan bulan 12 dibayar pada bulan 14–25.</p>
+      </div>
+    </div>
+
+    <div class="panel projection" id="projection-breakdown">
+      <div class="projection-head">
+        <div>
+          <h3>Unjuran pembayaran bulanan</h3>
+          <p class="sub" id="projection-duration"></p>
+        </div>
+        <div class="actions">
+          <button class="btn secondary" id="export-projection" type="button">Eksport CSV</button>
+          <button class="btn secondary" id="print-projection" type="button">Cetak</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="legend-earned" aria-hidden="true"></i>Ganjaran terakru</span>
+        <span><i class="legend-paid" aria-hidden="true"></i>Bayaran diterima</span>
+        <span><i class="legend-after" aria-hidden="true"></i>Selepas tempoh jualan</span>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Carta unjuran ganjaran dan pembayaran bulanan">
+        <svg id="chart" viewBox="0 0 900 260" role="img" aria-label="Carta unjuran ganjaran dan pembayaran bulanan"></svg>
+      </div>
+      <div class="projection-totals-grid">
+        <div><h4>Ganjaran mengikut peringkat</h4><div class="projection-summary" id="projection-levels"></div></div>
+        <div><h4>Bayaran mengikut tahun</h4><div class="projection-summary" id="projection-years"></div></div>
+      </div>
+      <div class="monthly-projection">
+        <h3 id="projection-table-title">Lihat jadual bulanan lengkap</h3>
+        <p class="sub">Jadual merangkumi satu bulan selepas bayaran terakhir.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="projection-table-title">
+          <table class="projection-table">
+            <thead>
+              <tr id="projection-column-labels">
+                <th scope="col">Bulan</th>
+                <th scope="col">Jualan L1</th>
+                <th scope="col">Jualan L2</th>
+                <th scope="col">Jualan L3</th>
+                <th scope="col">Jualan rangkaian</th>
+                <th scope="col">Jualan terkumpul</th>
+                <th scope="col">Ganjaran terakru (RM)</th>
+                <th scope="col">Bayaran L1 (RM)</th>
+                <th scope="col">Bayaran L2 (RM)</th>
+                <th scope="col">Bayaran L3 (RM)</th>
+                <th scope="col">Bayaran diterima (RM)</th>
+                <th scope="col">Bayaran terkumpul (RM)</th>
+              </tr>
+            </thead>
+            <tbody id="projection-rows"></tbody>
+            <tfoot class="total" id="projection-totals"></tfoot>
+          </table>
+        </div>
+      </div>
+      <p class="notice">Setiap jualan layak menjana 12 bayaran bulanan bermula dua bulan selepas jualan. Unjuran ini tidak mengambil kira pembatalan, pembaharuan, perbelanjaan atau cukai. Ganjaran tertakluk kepada terma dan pengesahan program.</p>
+    </div>
+  </div>
+</section>
 <section id="pelan"><div class="wrap"><div class="section-head"><p class="eyebrow">PERBANDINGAN PELAN</p><h2>Pilih manfaat yang sesuai.</h2><p>Tiga pelan sedia ada di laman BloomCare dibandingkan dengan cadangan program rujukan baharu. Ganjaran baharu tidak ditambah kepada tuntutan sedia ada dalam simulasi.</p></div><div class="plan-grid"><div class="plan"><span class="num">SEDIA ADA</span><h3>Untuk Diri Anda</h3><div class="price">RM480</div><p>12 penghantaran peribadi.</p><div class="claim"><span>Tuntutan layak 20%</span><b>RM96</b><p>Kos efektif RM384</p></div></div><div class="plan"><span class="num">SEDIA ADA</span><h3>Diri Anda + Tajaan</h3><div class="price">RM960</div><p>12 kotak sendiri + 12 kotak tajaan.</p><div class="claim"><span>Tuntutan 65% + 100%</span><b>RM792</b><p>Kos efektif RM168</p></div></div><div class="plan"><span class="num">SEDIA ADA</span><h3>Diri Anda + 2 Rujukan</h3><div class="price">RM480</div><p>Rujuk dua pembelian yang layak.</p><div class="claim"><span>Tuntutan layak 50%</span><b>RM240</b><p>Kos efektif RM240</p></div></div><div class="plan proposed"><span class="num">CADANGAN · BLOOMCARE EARN</span><h3>Program Rujukan</h3><div class="price">RM480</div><p>12 kotak peribadi. Ganjaran 3 peringkat berdasarkan jualan.</p><div class="claim"><span>Ganjaran dengan 2 rujukan langsung</span><b>RM360*</b><p>Kos bersih ilustrasi RM120</p></div></div></div><div class="notice">*Contoh jika dua pembelian masing-masing layak untuk 12 bulan; bayaran tidak serta-merta. Pelan rujukan baharu belum menjadi tawaran rasmi. Tuntutan sedia ada tertakluk kepada kelayakan dan pengesahan. <a href="../#pelan">Semak pelan rasmi</a></div></div></section>
-<section class="muted-section" id="panduan"><div class="wrap"><div class="section-head"><p class="eyebrow">PANDUAN PELANGGAN &amp; PERUJUK</p><h2>Mulakan dengan penjagaan sebenar.</h2><p>Tiada status ejen berasingan dalam konsep ini. Peranan pelanggan ialah menggunakan produk atau berkongsi manfaat secara sukarela.</p></div><div class="columns"><div class="panel"><div class="step"><div class="number">01</div><div><h3>Kenali pakej</h3><p>Terangkan harga RM480 untuk setahun, bukan sebulan. Setiap kotak mengandungi tuala wanita, tampalan haba, tampalan jerawat, tisu basah penjagaan intim dan masker pelembap wajah mengikut pakej.</p></div></div><div class="step"><div class="number">02</div><div><h3>Kongsi kepada pelanggan yang memerlukan</h3><p>Fokus pada manfaat produk. Tiada tekanan untuk membina rangkaian atau membeli pakej tambahan.</p></div></div><div class="step"><div class="number">03</div><div><h3>Rekod pembelian yang disahkan</h3><p>Dalam sistem sebenar, kod rujukan menghubungkan pembelian layak dengan tiga peringkat. Tiada ganjaran untuk pendaftaran sahaja.</p></div></div><div class="step"><div class="number">04</div><div><h3>Semak ganjaran dan jadual bayaran</h3><p>Ganjaran terakru setiap bulan dan dibayar setiap enam bulan mengikut syarat pengesahan. Gunakan simulator untuk memahami masa bayaran.</p></div></div></div><div class="pitch motivation"><p class="eyebrow">INSPIRASI UNTUK BERMULA</p><span aria-hidden="true" class="quote-mark">“</span><blockquote id="mission-quote"><p>Penjagaan haid ialah keperluan asas bagi wanita yang mengalami haid, bukan sekadar produk pilihan. Misi BloomCare adalah untuk menjadikan penjagaan haid lebih mampu milik untuk lebih ramai wanita di Malaysia.</p><p>Dengan mengubah cara kita membeli keperluan yang sememangnya digunakan, kita boleh mengurangkan kos sendiri sambil membantu kenalan menikmati manfaat yang sama. Kongsi BloomCare dengan mereka yang memerlukannya.</p><p>Semakin banyak pembelian layak yang dirujuk, semakin besar ganjaran yang boleh mengurangkan kos penjagaan haid anda, malah berpotensi menjadikannya hampir percuma apabila ganjaran yang layak mencukupi.</p><p class="quote-close">Kita tidak perlu mengubah keperluan kita, hanya cara kita membeli.</p></blockquote></div></div></div></section>
-<section id="faq"><div class="wrap"><div class="section-head"><p class="eyebrow">SOALAN LAZIM</p><h2>Perkara penting sebelum bermula.</h2></div><div class="faq"><details><summary>Adakah saya mesti merujuk orang lain?</summary><p>Tidak. Anda masih menerima bekalan penjagaan mengikut pakej yang dibeli. Ganjaran rujukan boleh menjadi sifar.</p></details><details><summary>Adakah RM20 merupakan had bagi semua pendapatan saya?</summary><p>Dalam simulasi, RM20 sebulan ialah jumlah kadar ganjaran bagi satu pakej yang layak, iaitu RM15, RM4 dan RM1 mengikut peringkat. Jumlah pendapatan setiap perujuk bergantung pada bilangan pembelian layak dan peringkat rujukan.</p></details><details><summary>Bilakah bayaran diterima?</summary><p>Simulator mengandaikan pembayaran pada akhir bulan ke-6 dan ke-12 setiap pembelian. Pembelian berperingkat menyebabkan bayaran berperingkat. Tarikh pembayaran, kaedah dan syarat pengesahan akhir belum ditetapkan.</p></details><details><summary>Bolehkah saya mendapat tuntutan pelan dan ganjaran rujukan serentak?</summary><p>Belum disahkan. Model ini menganggap ganjaran baharu menggantikan tuntutan pelan bagi pilihan Earn, bukan dibayar sekali lagi di atasnya. Pelan tajaan dan pelan asal kekal tertakluk kepada terma rasmi.</p></details><details><summary>Adakah pendapatan dalam simulator dijamin?</summary><p>Tidak. Ini senario matematik, bukan hasil tipikal atau ramalan. Tiada pendapatan tanpa pembelian yang memenuhi syarat; pembatalan, kos, cukai dan perubahan terma boleh menjejaskan manfaat.</p></details></div>
+<section class="muted-section" id="panduan"><div class="wrap"><div class="section-head"><p class="eyebrow">PANDUAN PELANGGAN &amp; PERUJUK</p><h2>Mulakan dengan penjagaan sebenar.</h2><p>Tiada status ejen berasingan dalam konsep ini. Peranan pelanggan ialah menggunakan produk atau berkongsi manfaat secara sukarela.</p></div><div class="columns"><div class="panel"><div class="step"><div class="number">01</div><div><h3>Kenali pakej</h3><p>Terangkan harga RM480 untuk setahun, bukan sebulan. Setiap kotak mengandungi tuala wanita, tampalan haba, tampalan jerawat, tisu basah penjagaan intim dan masker pelembap wajah mengikut pakej.</p></div></div><div class="step"><div class="number">02</div><div><h3>Kongsi kepada pelanggan yang memerlukan</h3><p>Fokus pada manfaat produk. Tiada tekanan untuk membina rangkaian atau membeli pakej tambahan.</p></div></div><div class="step"><div class="number">03</div><div><h3>Rekod pembelian yang disahkan</h3><p>Dalam sistem sebenar, kod rujukan menghubungkan pembelian layak dengan tiga peringkat. Tiada ganjaran untuk pendaftaran sahaja.</p></div></div><div class="step"><div class="number">04</div><div><h3>Semak ganjaran dan jadual bayaran</h3><p>Ganjaran terakru setiap bulan. Dalam unjuran ini, bayaran bermula dua bulan selepas setiap jualan yang layak dan diteruskan selama 12 bulan.</p></div></div></div><div class="pitch motivation"><p class="eyebrow">INSPIRASI UNTUK BERMULA</p><span aria-hidden="true" class="quote-mark">“</span><blockquote id="mission-quote"><p>Penjagaan haid ialah keperluan asas bagi wanita yang mengalami haid, bukan sekadar produk pilihan. Misi BloomCare adalah untuk menjadikan penjagaan haid lebih mampu milik untuk lebih ramai wanita di Malaysia.</p><p>Dengan mengubah cara kita membeli keperluan yang sememangnya digunakan, kita boleh mengurangkan kos sendiri sambil membantu kenalan menikmati manfaat yang sama. Kongsi BloomCare dengan mereka yang memerlukannya.</p><p>Semakin banyak pembelian layak yang dirujuk, semakin besar ganjaran yang boleh mengurangkan kos penjagaan haid anda, malah berpotensi menjadikannya hampir percuma apabila ganjaran yang layak mencukupi.</p><p class="quote-close">Kita tidak perlu mengubah keperluan kita, hanya cara kita membeli.</p></blockquote></div></div></div></section>
+<section id="faq"><div class="wrap"><div class="section-head"><p class="eyebrow">SOALAN LAZIM</p><h2>Perkara penting sebelum bermula.</h2></div><div class="faq"><details><summary>Adakah saya mesti merujuk orang lain?</summary><p>Tidak. Anda masih menerima bekalan penjagaan mengikut pakej yang dibeli. Ganjaran rujukan boleh menjadi sifar.</p></details><details><summary>Adakah RM20 merupakan had bagi semua pendapatan saya?</summary><p>Dalam simulasi, RM20 sebulan ialah jumlah kadar ganjaran bagi satu pakej yang layak, iaitu RM15, RM4 dan RM1 mengikut peringkat. Jumlah pendapatan setiap perujuk bergantung pada bilangan pembelian layak dan peringkat rujukan.</p></details><details><summary>Bilakah bayaran diterima?</summary><p>Simulator mengandaikan 12 bayaran bulanan bermula dua bulan selepas setiap jualan. Contohnya, jualan pada bulan 1 dibayar pada bulan 3–14. Jadual sebenar tertakluk kepada terma dan pengesahan program.</p></details><details><summary>Bolehkah saya mendapat tuntutan pelan dan ganjaran rujukan serentak?</summary><p>Belum disahkan. Model ini menganggap ganjaran baharu menggantikan tuntutan pelan bagi pilihan Earn, bukan dibayar sekali lagi di atasnya. Pelan tajaan dan pelan asal kekal tertakluk kepada terma rasmi.</p></details><details><summary>Adakah pendapatan dalam simulator dijamin?</summary><p>Tidak. Ini senario matematik, bukan hasil tipikal atau ramalan. Tiada pendapatan tanpa pembelian yang memenuhi syarat; pembatalan, kos, cukai dan perubahan terma boleh menjejaskan manfaat.</p></details></div>
 <p class="notice">Pratonton konsep · Program rujukan belum dilancarkan</p>
 </div></section></main>
 <footer class="bloomcare-footer">

@@ -105,6 +105,41 @@
 .monthly-projection { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .monthly-projection h3 { margin-bottom: 13px; }
 .monthly-projection .table-scroll:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+#simulator [hidden] { display: none !important; }
+#simulator .panel { min-width: 0; }
+#projection-settings .control:has(input) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#projection-settings input { flex: none; }
+#projection-settings #mode-help { margin: 8px 0 0; }
+#projection-settings .notice { margin: 0 0 14px; }
+#simulator .kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#simulator :is(.kpi b, .projection-summary b) { overflow-wrap: anywhere; }
+#simulator .payout-example { margin-bottom: 0; }
+.projection-head .sub { margin-bottom: 0; }
+.legend-earned { background: #947786; }
+.legend-paid { background: #9c4563; }
+.legend-after, .projection-table .after-selling { background: #e8f4ef; }
+#chart { display: block; width: 100%; height: auto; min-width: 550px; }
+.projection-totals-grid { display: grid; gap: 14px; margin-top: 20px; }
+.projection-totals-grid h4 { margin: 0; color: var(--navy); }
+.projection-table { min-width: 1000px; }
+.projection-table td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.projection-table tbody th, .projection-table tfoot th { padding: 10px; }
+.projection-table .selling-end { border-block-end: 2px solid #658f7e; }
+.projection-table .peak-payout { font-weight: 700; }
+@media (max-width: 420px) {
+  #simulator .kpi > div { padding: 12px; }
+  #simulator .kpi b { font-size: 23px; }
+}
+@media print {
+  #chart, .projection-table { min-width: 0; }
+  .projection-table { font-size: 8pt; }
+  .projection-table td { white-space: normal; overflow-wrap: anywhere; }
+}
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .nav.is-floating .btn, .nav.is-floating .referral-menu-toggle {
     -webkit-backdrop-filter: blur(8px) saturate(1.15);
