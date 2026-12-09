@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="96x96" href="/bloomcare/assets/bloomcare-favicon.png">
   <link rel="stylesheet" href="../checkout.css?v=tracking-links">
   <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=tracking-links"></script>
-  <script type="module" src="../tracker.js?v=tracking-links"></script>
+  <script type="module" src="../tracker.js?v=order-receipt"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
   <link rel="stylesheet" href="/bloomcare/footer.css">
@@ -35,7 +35,7 @@
       <p id="tracking-access-description">Masukkan nombor tempahan dan e-mel pada resit BloomCare anda.</p>
       <form id="tracking-request-form" method="post">
         <label for="tracking-reference-input">Nombor tempahan</label>
-        <input id="tracking-reference-input" type="text" placeholder="BC-…" maxlength="36" pattern="(?:[Bb][Cc]-[A-Fa-f0-9]{16}|[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})" autocapitalize="characters" spellcheck="false" required>
+        <input id="tracking-reference-input" type="text" placeholder="100001" maxlength="36" pattern="(?:[0-9]{6}|[Bb][Cc]-[A-Fa-f0-9]{16}|[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})" autocapitalize="characters" spellcheck="false" required>
         <label for="tracking-email-input">E-mel pada resit</label>
         <input id="tracking-email-input" type="email" autocomplete="email" maxlength="254" required>
         <div class="actions"><button class="btn primary" type="submit" disabled>Hantar pautan semakan</button></div>
@@ -88,7 +88,7 @@
     <div class="footer-details">
       <div>© 2026 BloomCare × Ekosistem Warisan Negara</div>
       <div><a href="/bloomcare/terms/">Terma dan Syarat</a></div>
-      <div><a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a></div>
+      <div><a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a> · <a href="tel:+60124005875">0124005875</a></div>
     </div>
   </div>
 </footer>

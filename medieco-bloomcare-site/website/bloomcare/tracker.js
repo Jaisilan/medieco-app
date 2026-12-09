@@ -1,6 +1,8 @@
 import { api, el, isOrder, path, publicReference, setupLogout } from './commerce.js';
 
-const requestedOrder = new URLSearchParams(window.location.search).get('order');
+const query = new URLSearchParams(window.location.search);
+const requestedOrder = query.get('order');
+const requestedReference = query.get('ref') ?? '';
 const milestones = [
   ['paid', 'Bayaran selesai'],
   ['awaiting_contact', 'Menunggu panggilan BloomCare'],
@@ -192,7 +194,7 @@ function showOtherOrders(orders) {
     link.href = path('order-status', { order: order.id });
     link.className = 'textlink';
     name.textContent = order.name;
-    link.append(name, ` · ${publicReference(order.id)}`);
+    link.append(name, ` · ${order.orderNumber || publicReference(order.id)}`);
     row.append(link);
     list.append(row);
   }
@@ -202,7 +204,7 @@ function showOtherOrders(orders) {
 function showOrder(order, legacy = false) {
   currentOrder = order;
   el('tracking-title').textContent = order.name;
-  el('tracking-ref').textContent = order.delivery?.order_number ?? publicReference(order.id);
+  el('tracking-ref').textContent = order.orderNumber || order.delivery?.order_number || publicReference(order.id);
   showTimeline(order);
   el('tracking-receipt-action').hidden = !legacy;
   if (legacy) el('tracking-receipt').href = path('payment', { order: order.id });
@@ -227,7 +229,8 @@ function showOrder(order, legacy = false) {
 async function showRequest(message = '') {
   claimPanel.hidden = true;
   accessPanel.hidden = false;
-  if (isOrder(requestedOrder)) el('tracking-reference-input').value = publicReference(requestedOrder);
+  if (/^\d{6}$/.test(requestedReference)) el('tracking-reference-input').value = requestedReference;
+  else if (isOrder(requestedOrder)) el('tracking-reference-input').value = requestedOrder;
   notice(message);
   try {
     const { available } = await api('tracking-config');
@@ -293,7 +296,8 @@ function showClaim(token) {
 async function render() {
   try {
     const order = await api('tracking-order');
-    if (!requestedOrder || requestedOrder === order.id) {
+    if ((!requestedOrder || requestedOrder === order.id)
+        && (!requestedReference || requestedReference === order.delivery?.order_number)) {
       showOrder(order);
       return;
     }

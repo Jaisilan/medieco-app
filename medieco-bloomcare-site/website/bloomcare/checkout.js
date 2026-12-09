@@ -8,7 +8,6 @@ const planId = params.get('plan');
 const orderId = params.get('order');
 const draftKey = (plan) => `bloomcare-cart:${plan}`;
 const paymentMethods = {
-  duitnow: 'DuitNow QR',
   fpx: 'FPX',
   card: 'Kad debit atau kredit',
 };
@@ -234,7 +233,8 @@ function showReceipt(order) {
         <div id="receipt-date-row"><dt>Tarikh bayaran</dt><dd><time id="receipt-date" data-no-translate></time></dd></div>
         <div class="due"><dt>Jumlah bayaran</dt><dd id="receipt-amount"></dd></div>
       </dl>
-      <p id="receipt-email-note" hidden><span>Resit diminta untuk</span> <strong id="receipt-recipient" data-no-translate></strong></p>
+      <p id="receipt-email-note" hidden><span>E-mel pada resit</span> <strong id="receipt-recipient" data-no-translate></strong></p>
+      <p>BloomCare by Luxuriant Solutions · <a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a> · <a href="tel:+60124005875">0124005875</a></p>
     </div>
     <div class="actions">
       <a class="btn primary" id="view-tracker">Jejak Tempahan</a>
@@ -242,7 +242,7 @@ function showReceipt(order) {
     </div>
   `);
   el('receipt-plan').textContent = order.name;
-  el('receipt-order').textContent = publicReference(order.id);
+  el('receipt-order').textContent = order.orderNumber || publicReference(order.id);
   el('receipt-amount').textContent = money(order.amount);
   el('receipt-email-note').hidden = !order.receiptEmail;
   if (order.receiptEmail) el('receipt-recipient').textContent = order.receiptEmail;

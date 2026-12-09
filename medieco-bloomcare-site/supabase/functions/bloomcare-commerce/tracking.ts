@@ -86,12 +86,12 @@ export function createTracking({
         if (!available) return fail('tracking_unavailable', 503);
         const { reference, email } = await readFields(request);
         const input = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
-        const code = orderIdPattern.test(input) ? 'BC-' + input.replaceAll('-', '').slice(0, 16) : input;
         const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
-        if (!/^BC-[A-F0-9]{16}$/.test(code) || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        if ((!/^(?:\d{6}|BC-[A-F0-9]{16})$/.test(input) && !orderIdPattern.test(input))
+            || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
           return fail('invalid_tracking_details', 400);
         }
-        const task = sendLink(store, code, address).catch(() => console.error('BloomCare tracking link delivery failed'));
+        const task = sendLink(store, input, address).catch(() => console.error('BloomCare tracking link delivery failed'));
         const runtime = (globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil(task: Promise<void>): void } }).EdgeRuntime;
         if (runtime) runtime.waitUntil(task);
         else await task;

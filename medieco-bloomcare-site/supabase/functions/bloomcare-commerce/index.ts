@@ -75,6 +75,16 @@ type Purchase = Awaited<ReturnType<Chip['getPurchase']>>;
 const changeableChipStatuses = new Set(['created', 'sent', 'viewed', 'overdue', 'error', 'blocked']);
 let verificationKey: Promise<CryptoKey> | undefined;
 
+function hasDuitNow(purchase: Purchase) {
+  return purchase.allowedMethods.some(code => /^(?:dnqr|duit[\s_-]*now)/i.test(code));
+}
+
+async function paymentOptions(chip: Chip, amount: number) {
+  const { fpx, card, duitnow } = await chip.checkoutMethods(amount);
+  const isNotQr = (code: string) => !duitnow.includes(code) && !/^(?:dnqr|duit[\s_-]*now)/i.test(code);
+  return { fpx: fpx.filter(isNotQr), card: card.filter(isNotQr) };
+}
+
 function canChangePaymentMethod(purchase: Purchase) {
   return changeableChipStatuses.has(purchase.status) || purchase.awaitingDuitNow;
 }
@@ -101,6 +111,7 @@ function chipOrder(order: Order) {
 function describe(order: Order, state = order.payment_state, checkoutUrl?: string, canChangeMethod = false) {
   return {
     id: order.id,
+    orderNumber: order.order_number,
     plan: order.plan,
     name: order.plan_name,
     amount: order.amount_sen / 100,
@@ -110,6 +121,46 @@ function describe(order: Order, state = order.payment_state, checkoutUrl?: strin
     ...(canChangeMethod && { canChangeMethod }),
     ...(order.paid_at && { paidAt: order.paid_at, receiptEmail: order.email || null }),
   };
+}
+
+async function sendReceipt(store: Store, order: Order) {
+  if (mode !== 'live' || order.receipt_provider !== 'bloomcare' || order.receipt_sent_at || !order.paid_at || !order.order_number) return;
+  const now = new Date();
+  const claim = { receipt_claimed_at: now.toISOString() };
+  const claimed = await store.update(order.id, {
+    payment_state: 'eq.paid',
+    receipt_provider: 'eq.bloomcare',
+    receipt_sent_at: 'is.null',
+    or: `(receipt_claimed_at.is.null,receipt_claimed_at.lt.${new Date(now.getTime() - 120000).toISOString()})`,
+  }, claim);
+  if (!claimed) return;
+
+  const phone = '0124005875';
+  const email = 'bloomcare.cs@gmail.com';
+  const trackingPage = new URL('/bloomcare/order-status/', mediecoOrigin);
+  trackingPage.searchParams.set('order', order.id);
+  trackingPage.searchParams.set('ref', order.order_number);
+  const date = new Intl.DateTimeFormat('en-MY', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
+  }).format(new Date(order.paid_at));
+  const match = { receipt_claimed_at: `eq.${claim.receipt_claimed_at}`, receipt_sent_at: 'is.null' };
+  try {
+    await mailer.send(order.email, `BloomCare · Resit / Receipt #${order.order_number}`, [
+      'Bayaran anda disahkan. / Your payment is confirmed.',
+      'BloomCare by Luxuriant Solutions',
+      `Nombor tempahan dan resit / Order and receipt number: ${order.order_number}`,
+      `Pakej / Plan: ${order.plan_name}`,
+      `Jumlah dibayar / Amount paid: RM${(order.amount_sen / 100).toFixed(2)}`,
+      `Tarikh bayaran / Payment date (Malaysia): ${date}`,
+      'Satu bayaran untuk 12 bulan penghantaran. / One payment covers 12 months of deliveries.',
+      `Semak tempahan / Check order: ${trackingPage.href}`,
+      `Khidmat pelanggan / Customer support: ${email} · ${phone}`,
+    ].join('\n\n'), { replyTo: email, messageId: `<bloomcare-receipt-${order.id}@medieco.my>` });
+  } catch (error) {
+    await store.update(order.id, match, { receipt_claimed_at: null });
+    throw error;
+  }
+  await store.update(order.id, match, { receipt_sent_at: new Date().toISOString() });
 }
 
 async function reconcile(store: Store, order: Order, purchase: Purchase) {
@@ -124,8 +175,9 @@ async function reconcile(store: Store, order: Order, purchase: Purchase) {
   }
   const state = ['error', 'blocked'].includes(purchase.status) ? 'failed' :
     purchase.status.startsWith('pending_') || ['hold', 'preauthorized'].includes(purchase.status) ? 'pending' : 'open';
-  const canResume = changeableChipStatuses.has(purchase.status);
-  const canChange = purchase.allowedMethods.length < 2 && canChangePaymentMethod(purchase);
+  const includesQr = hasDuitNow(purchase);
+  const canResume = !includesQr && changeableChipStatuses.has(purchase.status);
+  const canChange = (includesQr || purchase.allowedMethods.length < 2) && canChangePaymentMethod(purchase);
   return describe(order, state, canResume ? order.checkout_url ?? undefined : undefined, canChange);
 }
 
@@ -140,7 +192,7 @@ async function continueWithMethod(store: Store, chip: Chip, order: Order, codes:
   const details = { ...chipOrder(order), purchaseId: order.chip_purchase_id };
   const current = await chip.getPurchase(details);
 
-  const matches = current.allowedMethods.some(code => codes.includes(code));
+  const matches = !hasDuitNow(current) && current.allowedMethods.some(code => codes.includes(code));
   if (matches || !canChangePaymentMethod(current)) {
     return reconcile(store, order, current);
   }
@@ -162,10 +214,13 @@ async function receiveCallback(request: Request, store: Store, chip: Chip) {
   const order = await store.get(event.reference);
   if (!order) return fail('order_missing', 404);
   if (order.chip_purchase_id && order.chip_purchase_id !== event.id) return fail('purchase_mismatch', 409);
-  if (order.payment_state === 'paid') return json({ ok: true });
-  const purchase = await chip.getPurchase({ ...chipOrder(order), purchaseId: event.id });
-  if (!paidChipStatuses.has(purchase.status)) return fail('payment_not_confirmed', 409);
-  await reconcile(store, order, purchase);
+  if (order.payment_state !== 'paid') {
+    const purchase = await chip.getPurchase({ ...chipOrder(order), purchaseId: event.id });
+    if (!paidChipStatuses.has(purchase.status)) return fail('payment_not_confirmed', 409);
+    await reconcile(store, order, purchase);
+  }
+  const paid = order.payment_state === 'paid' ? order : await store.get(order.id);
+  if (paid) await sendReceipt(store, paid);
   return json({ ok: true });
 }
 
@@ -239,7 +294,8 @@ Deno.serve(async request => {
     if (route === 'methods' && request.method === 'GET') {
       const plan = url.searchParams.get('plan');
       if (!planId(plan)) return fail('invalid_plan', 400);
-      return json({ methods: await chip.listPaymentMethods(plans[plan].price * 100) });
+      const methods = await paymentOptions(chip, plans[plan].price * 100);
+      return json({ methods: Object.entries(methods).filter(([, codes]) => codes.length).map(([method]) => method) });
     }
     if (route === 'cart' && request.method === 'POST') {
       const body = await request.json();
@@ -276,6 +332,15 @@ Deno.serve(async request => {
 
     if (route === 'status' && request.method === 'GET') {
       const payment = await status(store, chip, order);
+      if (payment.state === 'paid' && mode === 'live') {
+        const task = (async () => {
+          const paid = order.payment_state === 'paid' ? order : await store.get(id, member.id);
+          if (paid) await sendReceipt(store, paid);
+        })().catch(() => console.error('BloomCare payment receipt delivery failed'));
+        const runtime = (globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil(task: Promise<void>): void } }).EdgeRuntime;
+        if (runtime) runtime.waitUntil(task);
+        else await task;
+      }
       const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
       return json({ ...payment, delivery, testMode: mode === 'test' });
     }
@@ -288,13 +353,14 @@ Deno.serve(async request => {
       return json(await reconcile(store, order, cancelled));
     }
     if (route === 'pay' && request.method === 'POST') {
-      const method = body.method;
+      const method: unknown = body.method;
       if (method !== undefined && !isChipPaymentMethod(method)) return fail('payment_method_required', 400);
+      if (method === 'duitnow') return fail('method_unavailable', 409);
       if (!['open', 'draft'].includes(order.payment_state)) return json(describe(order));
       if (order.payment_state === 'draft' && !order.referrer_name) return fail('referrer_name_required', 400);
       if (order.payment_state === 'open' && method === undefined) return json(await status(store, chip, order));
-      const methods = await chip.checkoutMethods(order.amount_sen);
-      const requestedCodes = method === undefined ? undefined : methods[method];
+      const methods = await paymentOptions(chip, order.amount_sen);
+      const requestedCodes = method === 'fpx' || method === 'card' ? methods[method] : undefined;
       const codes = [...new Set(Object.values(methods).flat())];
       if (!codes.length || requestedCodes?.length === 0) return fail('method_unavailable', 409);
       if (order.payment_state === 'open' && requestedCodes) {
@@ -317,7 +383,9 @@ Deno.serve(async request => {
           : await status(store, chip, current));
       }
 
-      const reserved = await store.get(id, member.id).catch(async error => {
+      const reserved = await store.update(id, {
+        payment_state: 'eq.creating', member_id: `eq.${member.id}`,
+      }, { receipt_provider: mode === 'live' ? 'bloomcare' : 'chip' }).catch(async error => {
         await store.update(id, { payment_state: 'eq.creating' }, { payment_state: 'draft' });
         throw error;
       });
@@ -328,7 +396,7 @@ Deno.serve(async request => {
         purchase = await chip.createPurchase({
           ...chipOrder(reserved),
           email: reserved.email,
-          sendReceipt: true,
+          sendReceipt: false,
           // Use the brand's default when CHIP does not accept the storefront locale.
           language: body.language === 'en' ? 'en' : undefined,
           due: Math.floor(Date.now() / 1000) + 1800,

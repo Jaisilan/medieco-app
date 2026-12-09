@@ -1,8 +1,10 @@
 import nodemailer from 'npm:nodemailer@10.6.3';
 
+type MailOptions = { replyTo: string; messageId: string };
+
 export type Mailer = {
   available: boolean;
-  send(email: string, subject: string, text: string): Promise<void>;
+  send(email: string, subject: string, text: string, options?: MailOptions): Promise<void>;
 };
 
 const address = 'noreply@medieco.my';
@@ -29,13 +31,14 @@ export function createMailer({ smtpPassword, resendKey, resendSender }: {
 
     return {
       available: true,
-      async send(email, subject, text) {
+      async send(email, subject, text, options) {
         if (!singleAddress.test(email)) throw new Error('Invalid recipient address');
         const delivery = await transport.sendMail({
           from: { name: 'BloomCare', address },
           to: { name: '', address: email },
           subject,
           text,
+          ...options,
         });
         if (!delivery.accepted.length) throw new Error('BloomCare email delivery failed');
       },
@@ -44,12 +47,15 @@ export function createMailer({ smtpPassword, resendKey, resendSender }: {
 
   return {
     available: Boolean(resendKey && resendSender),
-    async send(email, subject, text) {
+    async send(email, subject, text, options) {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         redirect: 'error',
-        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: resendSender, to: [email], subject, text }),
+        headers: {
+          Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json',
+          ...(options && { 'Idempotency-Key': options.messageId }),
+        },
+        body: JSON.stringify({ from: resendSender, to: [email], subject, text, reply_to: options?.replyTo }),
         signal: AbortSignal.timeout(8000),
       });
       await response.body?.cancel();

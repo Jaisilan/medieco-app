@@ -7,7 +7,7 @@ The storefront lives under `website/bloomcare/`. The buying flow verifies access
 1. Apply the migration in `supabase/migrations/` to `medieco-core` (`glbgrkalikmhnzmejvhi`). Deploy `bloomcare-commerce` with the files it imports from `server/bloomcare/` and `website/bloomcare/`. The function validates EWN sessions and CHIP callback signatures, so Supabase gateway JWT enforcement is disabled for this function.
 2. The public storefront is `https://medieco.my/bloomcare/`, served on Hostinger. Hostinger forwards `/bloomcare/api/<action>/` to `bloomcare/api.php` from `hosting/hostinger/`. BloomCare links on `www.medieco.my` and the former Vercel review address redirect to the public storefront. The Vercel root directory is `medieco-bloomcare-site/website`.
 3. Use Warisan’s Partner Member Lookup API from the Edge Function. Before calling it, verify access to the submitted email with a six-digit, one-time BloomCare code. The email link fills the code in the original checkout browser, where the customer confirms it. Registered members with `onboarding` or `active` status can continue. Inactive and pending-deletion accounts are ineligible. The cart prefills name, email and phone. Customers enter their delivery address in the cart.
-4. Configure Edge Function secrets in Supabase. The same Hostinger mailbox sends membership codes and tracking links.
+4. Configure Edge Function secrets in Supabase. The Hostinger mailbox sends membership codes, payment receipts and tracking links. BloomCare requests no CHIP receipt email for new purchases.
 
 | Setting | Purpose |
 | --- | --- |
@@ -19,11 +19,11 @@ The storefront lives under `website/bloomcare/`. The buying flow verifies access
 | `CHIP_TEST_API_KEY`, `CHIP_TEST_BRAND_ID` | CHIP sandbox credentials |
 | `CHIP_LIVE_API_KEY`, `CHIP_LIVE_BRAND_ID` | Live CHIP credentials |
 
-5. In staging, confirm that consenting members with `active` and `onboarding` status can receive a code and proceed to the cart. Verify the unregistered and ineligible responses. When payment testing resumes, complete one successful and one unsuccessful CHIP purchase. Verify signed callback delivery, payment return and order isolation. Test orders stay out of the fulfilment queue. Confirm the live brand offers DuitNow QR, FPX and cards at the actual checkout prices before switching to live.
+5. In staging, confirm that consenting members with `active` and `onboarding` status can receive a code and proceed to the cart. Verify the unregistered and ineligible responses. When payment testing resumes, complete one successful and one unsuccessful CHIP purchase. Verify signed callback delivery, payment return and order isolation. Test orders stay out of the fulfilment queue. Confirm FPX and any available card methods at the actual checkout prices.
 
 ## Fulfilment
 
-New paid web orders have a `BC-` reference and appear as Confirmed with verified payment. Contact the customer to confirm sizes and box choices, then mark the order Processing. Adding courier details and saving the tracking number will show the shipment on the BloomCare tracker. Mark Delivered when the shipment arrives. Coordinate the twelve monthly deliveries and sponsorship allocation with the programme team.
+New paid web orders have a six-digit reference shared by the receipt, admin order and customer tracker. Earlier receipts retain their references. Confirm the customer’s sizes and box choices, then set the first dispatch date in Monthly shipments. For each month, enter the courier and its tracking number when the parcel is dispatched. The customer sees the 12 shipments in Semak Tempahan. Complete the annual order when all 12 shipments are delivered.
 
 If CHIP times out while creating a purchase, the checkout stays in `creating` to avoid a second payable link. Operations can compare the checkout ID to the CHIP purchase Reference. Release the reservation only after confirming there is no payable purchase. The checkout verifies expired open payments with CHIP before freeing a reserved place.
 

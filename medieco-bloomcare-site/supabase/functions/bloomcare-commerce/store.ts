@@ -1,6 +1,7 @@
 type Filters = Record<string, string>;
 type Order = {
   id: string;
+  order_number: string | null;
   plan: string;
   plan_name: string;
   amount_sen: number;
@@ -12,6 +13,9 @@ type Order = {
   chip_purchase_id: string | null;
   checkout_url: string | null;
   paid_at: string | null;
+  receipt_provider: 'chip' | 'bloomcare';
+  receipt_claimed_at: string | null;
+  receipt_sent_at: string | null;
 };
 
 type Shipment = {
@@ -25,7 +29,7 @@ type Shipment = {
   delivered_at: string | null;
 };
 
-const summaryColumns = 'id,plan,plan_name,amount_sen,quantity,payment_state,paid_at';
+const summaryColumns = 'id,order_number,plan,plan_name,amount_sen,quantity,payment_state,paid_at';
 
 export function createStore(origin: string, serviceKey: string, mode: string) {
   const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
