@@ -229,7 +229,7 @@ function showOrder(order, legacy = false) {
 async function showRequest(message = '') {
   claimPanel.hidden = true;
   accessPanel.hidden = false;
-  if (/^\d{6}$/.test(requestedReference)) el('tracking-reference-input').value = requestedReference;
+  if (/^(?:BC-)?\d{6}$/i.test(requestedReference)) el('tracking-reference-input').value = requestedReference;
   else if (isOrder(requestedOrder)) el('tracking-reference-input').value = requestedOrder;
   notice(message);
   try {

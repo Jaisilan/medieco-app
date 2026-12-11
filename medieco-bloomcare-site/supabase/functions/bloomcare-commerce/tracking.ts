@@ -87,7 +87,7 @@ export function createTracking({
         const { reference, email } = await readFields(request);
         const input = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
         const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
-        if ((!/^(?:\d{6}|BC-[A-F0-9]{16})$/.test(input) && !orderIdPattern.test(input))
+        if ((!/^(?:(?:BC-)?\d{6}|BC-[A-F0-9]{16})$/.test(input) && !orderIdPattern.test(input))
             || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
           return fail('invalid_tracking_details', 400);
         }

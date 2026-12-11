@@ -23,7 +23,7 @@ The storefront lives under `website/bloomcare/`. The buying flow verifies access
 
 ## Fulfilment
 
-New paid web orders have a six-digit reference shared by the receipt, admin order and customer tracker. Earlier receipts retain their references. Confirm the customer’s sizes and box choices, then set the first dispatch date in Monthly shipments. For each month, enter the courier and its tracking number when the parcel is dispatched. The customer sees the 12 shipments in Semak Tempahan. Complete the annual order when all 12 shipments are delivered.
+New paid web orders use a shared reference such as `BC-100000` on the receipt, admin order and customer tracker. Earlier receipts retain their references. Confirm the customer’s sizes and box choices, then set the first dispatch date in Monthly shipments. For each month, enter the courier and its tracking number when the parcel is dispatched. The customer sees the 12 shipments in Semak Tempahan. Complete the annual order when all 12 shipments are delivered.
 
 If CHIP times out while creating a purchase, the checkout stays in `creating` to avoid a second payable link. Operations can compare the checkout ID to the CHIP purchase Reference. Release the reservation only after confirming there is no payable purchase. The checkout verifies expired open payments with CHIP before freeing a reserved place.
 
