@@ -39,7 +39,7 @@ Use the operator sandbox for CHIP-only testing.
 ## Semak Tempahan
 
 Semak Tempahan opens the latest paid order for a verified customer and lists their other paid orders.
-After payment confirmation, the browser remembers order access for seven days. Customers who need to sign in
+The browser remembers read-only order access for seven days from checkout. Customers who need to sign in
 enter the receipt email and a six-digit email code on the same page. Tracking sign-in runs independently of
 EWN and payment availability. Use the existing member email challenge and tracking migrations.
 

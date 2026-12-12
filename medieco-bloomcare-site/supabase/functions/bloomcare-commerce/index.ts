@@ -329,7 +329,9 @@ Deno.serve(async request => {
       await store.update(order.id, { payment_state: 'eq.draft' }, {
         name, email: member.email, phone, address, referrer_name: referrerName,
       });
-      return json(describe(order));
+      const data = describe(order);
+      // Remember read-only order access before the browser leaves for payment.
+      return mode === 'live' ? json(data, 200, await tracking.rememberMember(member.id)) : json(data);
     }
 
     const body = request.method === 'POST' ? await request.json() : null;
