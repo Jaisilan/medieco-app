@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Semak Tempahan · BloomCare</title>
+  <link rel="icon" type="image/png" sizes="96x96" href="/bloomcare/assets/bloomcare-favicon.png">
+  <link rel="stylesheet" href="../checkout.css?v=order-account">
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=order-account"></script>
+  <script type="module" src="../tracker.js?v=order-account"></script>
+  <link rel="stylesheet" href="../cursor.css">
+  <script src="../cursor.js" defer></script>
+  <link rel="stylesheet" href="/bloomcare/footer.css">
+</head>
+<body>
+  <div class="topbar"><div class="wrap">BLOOMCARE × EKOSISTEM WARISAN NEGARA</div></div>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brands" href="/bloomcare/" aria-label="Laman utama BloomCare">
+        <span class="bloom">bloomcare<small>PERIOD CARE</small></span>
+      </a>
+      <div class="nav-links"><div class="language-switch" role="group" aria-label="Bahasa"><button type="button" data-lang="ms" aria-pressed="true" aria-label="Bahasa Melayu">BM</button><button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button></div>
+        <a class="textlink" href="../#pelan">Lihat semua pelan</a>
+        <button class="textlink" id="tracking-sign-out" type="button" hidden>Log keluar</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap tracker">
+    <div class="heading"><h1>Semak Tempahan</h1></div>
+    <p id="checkout-alert" class="checkout-alert" role="status">Memuatkan tempahan…</p>
+    <section class="panel tracking-access" id="tracking-access" aria-labelledby="tracking-access-title" hidden>
+      <h2 id="tracking-access-title" tabindex="-1">Log masuk untuk lihat tempahan</h2>
+      <p id="tracking-access-description">Gunakan alamat e-mel yang anda gunakan semasa membuat tempahan BloomCare.</p>
+      <form id="tracking-request-form" method="post">
+        <label for="tracking-email-input">E-mel pada resit</label>
+        <input id="tracking-email-input" type="email" autocomplete="email" maxlength="254" required>
+        <div class="actions"><button class="btn primary" type="submit" disabled>Hantar kod</button></div>
+      </form>
+      <form id="tracking-code-form" method="post" hidden>
+        <label for="tracking-code-input">Kod pengesahan</label>
+        <input id="tracking-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" pattern="[0-9]{6}" maxlength="6" required>
+        <div class="actions">
+          <button class="btn primary" type="submit">Lihat tempahan</button>
+          <button class="textlink" id="tracking-change-email" type="button">Tukar e-mel</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel tracking-access" id="tracking-claim" aria-labelledby="tracking-claim-title" hidden>
+      <h2 id="tracking-claim-title" tabindex="-1">Status tempahan anda</h2>
+      <p>Pautan ini boleh digunakan sekali dalam masa 15 minit.</p>
+      <div class="actions"><button class="btn primary" id="tracking-claim-button" type="button">Lihat tempahan</button></div>
+    </section>
+    <section class="panel tracking-panel" id="tracking-order" aria-labelledby="tracking-title" hidden>
+      <div class="tracking-header">
+        <div>
+          <h2 id="tracking-title" tabindex="-1"></h2>
+          <p id="tracking-ref"></p>
+        </div>
+        <p class="tracking-current" id="tracking-current" role="status"></p>
+      </div>
+      <ol class="timeline" id="tracking-steps" aria-label="Kemajuan tempahan"></ol>
+      <template id="shipping-note">
+        <div class="shipping-note">
+          <h3>Butiran penghantaran</h3>
+          <p>Pasukan BloomCare akan menghubungi anda mengenai saiz dan pilihan kandungan kotak.</p>
+          <p>Untuk pelan tajaan, pasukan program akan menguruskan agihan kepada penerima yang layak.</p>
+        </div>
+      </template>
+      <div class="tracking-number" id="tracking-number" hidden>
+        <h3>Nombor penjejakan</h3>
+        <p id="courier-reference"></p>
+      </div>
+      <section class="monthly-tracking" id="monthly-tracking" aria-labelledby="monthly-tracking-title" hidden>
+        <h3 id="monthly-tracking-title">Penghantaran bulanan</h3>
+        <p id="monthly-tracking-summary" data-no-translate></p>
+        <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
+      </section>
+      <div class="actions" id="tracking-receipt-action" hidden><a class="textlink" id="tracking-receipt">Lihat resit</a></div>
+    </section>
+    <section class="panel tracking-access" id="tracking-empty" hidden>
+      <h2 tabindex="-1">Tiada tempahan berbayar</h2>
+      <p>Tempahan anda akan dipaparkan di sini selepas bayaran disahkan.</p>
+    </section>
+    <details class="tracking-orders" id="tracking-orders" hidden>
+      <summary>Tempahan lain</summary>
+      <ul id="tracking-orders-list"></ul>
+    </details>
+    <noscript><p>Hidupkan JavaScript untuk melihat status tempahan.</p></noscript>
+  </main>
+  <footer class="bloomcare-footer">
+  <div class="footer-inner">
+    <div>
+      <a class="footer-brand" href="/bloomcare/" aria-label="Laman utama BloomCare">bloomcare</a>
+      <div>Inisiatif penjagaan komuniti bersama Ekosistem Warisan Negara.</div>
+    </div>
+    <div class="footer-details">
+      <div>© 2026 BloomCare × Ekosistem Warisan Negara</div>
+      <div><a href="/bloomcare/terms/">Terma dan Syarat</a></div>
+      <div><a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a> · <a href="tel:+60124005875">0124005875</a></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

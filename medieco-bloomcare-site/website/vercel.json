@@ -1,0 +1,46 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "trailingSlash": true,
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://medieco.my/bloomcare/",
+      "permanent": false
+    },
+    {
+      "source": "/bloomcare/team-test/",
+      "destination": "https://medieco.my/bloomcare/",
+      "permanent": false
+    },
+    {
+      "source": "/bloomcare/",
+      "destination": "https://medieco.my/bloomcare/",
+      "permanent": false
+    },
+    {
+      "source": "/bloomcare/:path+/",
+      "destination": "https://medieco.my/bloomcare/:path+/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/bloomcare/api/:action/",
+      "destination": "https://glbgrkalikmhnzmejvhi.supabase.co/functions/v1/bloomcare-commerce/:action"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ]
+}

@@ -25,7 +25,7 @@ npm run dev
 npm run build
 ```
 
-Upload the contents of `dist/` to the Hostinger subdomain document root. Copy `deployment/hostinger/.htaccess` into `dist/` before uploading when deploying manually.
+For a manual deploy to `medieco.my`, deploy the app build with `dist/index.html` as `app-shell.html`. Upload `deployment/hostinger/medieco-home.html` and `deployment/hostinger/.htaccess` to the document root. The homepage uses the existing Medieco logo from `public/`. Deploy BloomCare under `/bloomcare/` using [the BloomCare deployment instructions](medieco-bloomcare-site/README.md).
 
 ## Security
 

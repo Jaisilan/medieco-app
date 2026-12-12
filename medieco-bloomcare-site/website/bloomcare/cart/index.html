@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Troli anda · BloomCare</title>
+  <link rel="icon" type="image/png" sizes="96x96" href="/bloomcare/assets/bloomcare-favicon.png">
+  <link rel="stylesheet" href="../checkout.css?v=payment-alignment">
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=referrer-name"></script>
+  <link rel="stylesheet" href="../pricing.css">
+  <script type="module" src="../checkout.js?v=order-receipt"></script>
+  <link rel="stylesheet" href="../cursor.css">
+  <script src="../cursor.js" defer></script>
+  <link rel="stylesheet" href="/bloomcare/footer.css">
+</head>
+<body data-stage="cart">
+  <div class="topbar"><div class="wrap">BLOOMCARE × EKOSISTEM WARISAN NEGARA</div></div>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brands" href="/bloomcare/" aria-label="Laman utama BloomCare">
+        <span class="bloom">bloomcare<small>PERIOD CARE</small></span>
+      </a>
+      <div class="nav-links"><div class="language-switch" role="group" aria-label="Bahasa"><button type="button" data-lang="ms" aria-pressed="true" aria-label="Bahasa Melayu">BM</button><button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button></div>
+        <a class="textlink" href="../#pelan">Lihat semua pelan</a>
+        <button class="textlink" id="sign-out" type="button" hidden>Log keluar</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <nav aria-label="Langkah tempahan"><ol class="steps"><li aria-current="step">Troli</li><li>Bayaran</li></ol></nav>
+    <div class="heading">
+      <h1>Troli anda</h1>
+      <p>Semak butiran anda dan masukkan alamat penghantaran.</p>
+    </div>
+    <p id="checkout-alert" class="checkout-alert" role="alert" hidden></p>
+    <div class="checkout-grid">
+      <aside class="summary" id="order-summary" aria-labelledby="summary-heading" hidden>
+        <h2 id="summary-heading">Ringkasan tempahan</h2>
+        <div class="summary-body">
+          <div class="summary-product">
+            <img src="../assets/box.webp" alt="" width="64" height="64">
+            <div><p class="plan-name" id="plan-name"></p><p id="plan-description"></p></div>
+          </div>
+          <dl>
+            <div class="due"><dt>Jumlah bayaran</dt><dd class="price-figure" id="plan-price"></dd></div>
+            <div><dt>Tuntutan berpotensi</dt><dd class="price-figure" id="plan-claim"></dd></div>
+            <div><dt>Anggaran kos selepas tuntutan diluluskan</dt><dd class="price-figure" id="plan-net"></dd></div>
+          </dl>
+          <p class="summary-note">Jumlah tuntutan tertakluk pada kelulusan.</p>
+        </div>
+      </aside>
+      <section class="panel" id="stage" aria-live="polite" aria-labelledby="stage-heading"><h2 id="stage-heading">Memuatkan tempahan…</h2></section>
+    </div>
+    <noscript><p>Hidupkan JavaScript untuk membuat tempahan.</p></noscript>
+  </main>
+  <footer class="bloomcare-footer">
+  <div class="footer-inner">
+    <div>
+      <a class="footer-brand" href="/bloomcare/" aria-label="Laman utama BloomCare">bloomcare</a>
+      <div>Inisiatif penjagaan komuniti bersama Ekosistem Warisan Negara.</div>
+    </div>
+    <div class="footer-details">
+      <div>© 2026 BloomCare × Ekosistem Warisan Negara</div>
+      <div><a href="/bloomcare/terms/">Terma dan Syarat</a></div>
+      <div><a href="mailto:bloomcare.cs@gmail.com">bloomcare.cs@gmail.com</a> · <a href="tel:+60124005875">0124005875</a></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

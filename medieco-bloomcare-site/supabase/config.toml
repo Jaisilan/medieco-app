@@ -1,0 +1,9 @@
+project_id = "medieco-bloomcare-site"
+
+[functions.bloomcare-chip-sandbox]
+# This function checks its short-lived operator token before calling CHIP.
+verify_jwt = false
+
+[functions.bloomcare-commerce]
+# EWN cookies authorize member routes. CHIP signs the payment callback.
+verify_jwt = false
