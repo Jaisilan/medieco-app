@@ -1,8 +1,7 @@
-import { api, el, isOrder, path, publicReference, setupLogout } from './commerce.js';
+import { api, el, isOrder, path, publicReference } from './commerce.js';
 
 const query = new URLSearchParams(window.location.search);
 const requestedOrder = query.get('order');
-const requestedReference = query.get('ref') ?? '';
 const milestones = [
   ['paid', 'Bayaran selesai'],
   ['awaiting_contact', 'Menunggu panggilan BloomCare'],
@@ -39,10 +38,18 @@ const alert = el('checkout-alert');
 const accessPanel = el('tracking-access');
 const claimPanel = el('tracking-claim');
 const requestForm = el('tracking-request-form');
-const requestButton = requestForm.querySelector('button');
+const requestButton = requestForm.querySelector('button[type="submit"]');
+const codeForm = el('tracking-code-form');
+const codeInput = el('tracking-code-input');
+const codeButton = codeForm.querySelector('button[type="submit"]');
+const emailInput = el('tracking-email-input');
+const description = el('tracking-access-description');
+const emailDescription = 'Gunakan alamat e-mel yang anda gunakan semasa membuat tempahan BloomCare.';
+const emptyPanel = el('tracking-empty');
+const orderPanel = el('tracking-order');
 const claimButton = el('tracking-claim-button');
 const signOut = el('tracking-sign-out');
-const linkUnavailable = 'Pautan semakan melalui e-mel belum tersedia. Hubungi BloomCare untuk bantuan.';
+const signInUnavailable = 'Log masuk belum tersedia. Sila cuba lagi kemudian.';
 const loadError = 'Tempahan tidak dapat dimuatkan. Sila cuba lagi.';
 
 function notice(message = '') {
@@ -201,43 +208,56 @@ function showOtherOrders(orders) {
   el('tracking-orders').hidden = orders.length === 0;
 }
 
-function showOrder(order, legacy = false) {
+function showOrder(order) {
   currentOrder = order;
   el('tracking-title').textContent = order.name;
   el('tracking-ref').textContent = order.orderNumber || order.delivery?.order_number || publicReference(order.id);
   showTimeline(order);
-  el('tracking-receipt-action').hidden = !legacy;
-  if (legacy) el('tracking-receipt').href = path('payment', { order: order.id });
-  el('tracking-order').hidden = false;
-  if (legacy) setupLogout(signOut);
-  else signOut.onclick = async () => {
-    signOut.disabled = true;
-    try {
-      await api('tracking-logout', { body: {} });
-      window.location.replace(path('order-status'));
-    } catch {
-      signOut.disabled = false;
-      notice('Log keluar tidak berjaya. Sila cuba lagi.');
-    }
-  };
+  el('tracking-receipt-action').hidden = !order.canViewReceipt;
+  if (order.canViewReceipt) el('tracking-receipt').href = path('payment', { order: order.id });
+  orderPanel.hidden = false;
   signOut.hidden = false;
+  emptyPanel.hidden = true;
   accessPanel.hidden = true;
   claimPanel.hidden = true;
+  showOtherOrders((order.orders ?? []).filter(other => other.id !== order.id));
   notice();
 }
 
-async function showRequest(message = '') {
+function showEmpty() {
+  currentOrder = undefined;
+  orderPanel.hidden = true;
+  emptyPanel.hidden = false;
+  accessPanel.hidden = true;
   claimPanel.hidden = true;
+  signOut.hidden = false;
+  showOtherOrders([]);
+  notice();
+}
+
+function changeEmail() {
+  description.textContent = emailDescription;
+  codeForm.hidden = true;
+  requestForm.hidden = false;
+  codeInput.value = '';
+}
+
+async function showRequest(message = '') {
+  currentOrder = undefined;
+  emptyPanel.hidden = true;
+  orderPanel.hidden = true;
+  claimPanel.hidden = true;
+  signOut.hidden = true;
+  showOtherOrders([]);
   accessPanel.hidden = false;
-  if (/^(?:BC-)?\d{6}$/i.test(requestedReference)) el('tracking-reference-input').value = requestedReference;
-  else if (isOrder(requestedOrder)) el('tracking-reference-input').value = requestedOrder;
+  changeEmail();
   notice(message);
   try {
     const { available } = await api('tracking-config');
     requestButton.disabled = !available;
-    if (!available && !message) notice(linkUnavailable);
+    if (!available && !message) notice(signInUnavailable);
   } catch {
-    if (!message) notice(linkUnavailable);
+    if (!message) notice(signInUnavailable);
   }
 }
 
@@ -246,17 +266,48 @@ requestForm.addEventListener('submit', async event => {
   requestButton.disabled = true;
   notice();
   try {
-    await api('tracking-request', {
-      body: {
-        reference: el('tracking-reference-input').value,
-        email: el('tracking-email-input').value,
-      },
-    });
-    notice('Jika butiran sepadan, pautan semakan akan dihantar ke e-mel pada resit. Semak juga folder spam.');
+    await api('tracking-request', { body: { email: emailInput.value } });
+    description.textContent = 'Masukkan kod 6 digit yang dihantar ke e-mel anda.';
+    requestForm.hidden = true;
+    codeForm.hidden = false;
+    codeInput.focus();
   } catch (error) {
-    notice(error.status === 400 ? 'Semak nombor tempahan dan alamat e-mel anda.' : linkUnavailable);
+    notice(error.message === 'try_later' ? 'Sila tunggu sebelum meminta kod baharu.'
+      : error.message === 'invalid_email' ? 'Semak alamat e-mel anda.' : signInUnavailable);
   } finally {
     requestButton.disabled = false;
+  }
+});
+
+el('tracking-change-email').addEventListener('click', () => {
+  changeEmail();
+  notice();
+  emailInput.focus();
+});
+
+codeForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  codeButton.disabled = true;
+  notice();
+  try {
+    await api('tracking-claim', { body: { code: codeInput.value } });
+    await render(true);
+  } catch (error) {
+    notice(error.message === 'invalid_code'
+      ? 'Kod tidak sah atau tamat tempoh. Cuba lagi atau minta kod baharu.' : signInUnavailable);
+  } finally {
+    codeButton.disabled = false;
+  }
+});
+
+signOut.addEventListener('click', async () => {
+  signOut.disabled = true;
+  try {
+    await api('tracking-logout', { body: {} });
+    window.location.replace(path('order-status'));
+  } catch {
+    signOut.disabled = false;
+    notice('Log keluar tidak berjaya. Sila cuba lagi.');
   }
 });
 
@@ -266,15 +317,12 @@ claimButton.addEventListener('click', async () => {
   try {
     await api('tracking-claim', { body: { token: linkToken } });
     linkToken = null;
-    showOrder(await api('tracking-order'));
-    el('tracking-title').focus();
+    await render(true);
   } catch (error) {
     if (error.status === 410) {
       linkToken = null;
-      await showRequest('Pautan semakan tidak sah, telah digunakan atau tamat tempoh. Minta pautan baharu.');
+      await showRequest('Pautan semakan telah tamat tempoh. Log masuk dengan e-mel anda.');
       el('tracking-access-title').focus();
-    } else if (!linkToken) {
-      await showRequest(loadError);
     } else {
       notice(loadError);
       claimButton.disabled = false;
@@ -284,8 +332,9 @@ claimButton.addEventListener('click', async () => {
 
 function showClaim(token) {
   linkToken = token;
-  el('tracking-order').hidden = true;
-  el('tracking-orders').hidden = true;
+  orderPanel.hidden = true;
+  emptyPanel.hidden = true;
+  showOtherOrders([]);
   signOut.hidden = true;
   accessPanel.hidden = true;
   claimPanel.hidden = false;
@@ -293,36 +342,19 @@ function showClaim(token) {
   notice();
 }
 
-async function render() {
+async function render(focus = false) {
   try {
-    const order = await api('tracking-order');
-    if ((!requestedOrder || requestedOrder === order.id)
-        && (!requestedReference || requestedReference === order.delivery?.order_number)) {
-      showOrder(order);
-      return;
-    }
+    const order = await api('tracking-order', { order: isOrder(requestedOrder) ? requestedOrder : undefined });
+    showOrder(order);
+    if (focus) el('tracking-title').focus();
   } catch (error) {
-    if (error.status !== 401 && error.status !== 404 && error.status !== 503) {
-      await showRequest(loadError);
+    if (error.message === 'no_paid_orders') {
+      showEmpty();
+      if (focus) emptyPanel.querySelector('h2').focus();
       return;
     }
+    await showRequest(error.status === 401 ? '' : loadError);
   }
-
-  // Preserve links from receipts and payment confirmation for active checkout sessions.
-  if (isOrder(requestedOrder)) {
-    try {
-      const order = await api('status', { order: requestedOrder });
-      if (order.state === 'paid') {
-        showOrder(order, true);
-        const { orders } = await api('orders').catch(() => ({ orders: [] }));
-        showOtherOrders(orders.filter(other => other.id !== order.id));
-        return;
-      }
-    } catch {
-      // The emailed link is the fallback when the checkout session has expired.
-    }
-  }
-  await showRequest();
 }
 
 const incomingToken = readLink();

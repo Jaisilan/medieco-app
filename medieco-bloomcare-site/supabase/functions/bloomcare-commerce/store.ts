@@ -62,6 +62,13 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
     };
   }
 
+  function paidOrders(owner: Filters) {
+    return request<Order[]>('bloomcare_checkouts', {
+      ...owner, mode: `eq.${mode}`, payment_state: 'eq.paid',
+      select: summaryColumns, order: 'paid_at.desc', limit: '50',
+    });
+  }
+
   return {
     async get(id: string, memberId?: string) {
       return (await request<Order[]>('bloomcare_checkouts', where(id, memberId)))[0];
@@ -87,12 +94,8 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
         payment_mode: mode,
       }));
     },
-    async list(memberId: string) {
-      return request<Order[]>('bloomcare_checkouts', {
-        member_id: `eq.${memberId}`, mode: `eq.${mode}`, payment_state: 'eq.paid',
-        select: summaryColumns, order: 'paid_at.desc', limit: '50',
-      });
-    },
+    list: (memberId: string) => paidOrders({ member_id: `eq.${memberId}` }),
+    listForEmail: (email: string) => paidOrders({ email: `eq.${email}` }),
     async expiredReservations() {
       return request<Order[]>('bloomcare_checkouts', {
         mode: `eq.${mode}`, payment_state: 'eq.open',

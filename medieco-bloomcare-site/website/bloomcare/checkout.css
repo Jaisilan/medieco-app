@@ -300,10 +300,10 @@ dd { margin: 0; font-weight: 700; color: var(--navy); white-space: nowrap; }
 }
 
 .tracking-access { max-width: 550px; }
-#tracking-request-form { display: grid; gap: 8px; margin-top: 20px; }
-#tracking-request-form label { color: var(--navy); font-size: 14px; font-weight: 700; }
-#tracking-request-form label:not(:first-child) { margin-top: 8px; }
-#tracking-request-form input {
+.tracking-access form { display: grid; gap: 8px; margin-top: 20px; }
+.tracking-access form label { color: var(--navy); font-size: 14px; font-weight: 700; }
+.tracking-access form label:not(:first-child) { margin-top: 8px; }
+.tracking-access form input {
   min-height: 44px;
   min-width: 0;
   padding: 10px 12px;
@@ -313,4 +313,4 @@ dd { margin: 0; font-weight: 700; color: var(--navy); white-space: nowrap; }
   border-radius: 7px;
   font: inherit;
 }
-#tracking-request-form .actions { margin-top: 12px; }
+.tracking-access form .actions { margin-top: 12px; }

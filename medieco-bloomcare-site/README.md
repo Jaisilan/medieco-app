@@ -38,9 +38,10 @@ Use the operator sandbox for CHIP-only testing.
 
 ## Semak Tempahan
 
-The tracking link flow uses the production order number or the checkout reference, plus the receipt email. It
-runs separately from the EWN and payment configuration. Apply the tracking link
-migration before deploying the Edge Function and site.
+Semak Tempahan opens the latest paid order for a verified customer and lists their other paid orders.
+After payment confirmation, the browser remembers order access for seven days. Customers who need to sign in
+enter the receipt email and a six-digit email code on the same page. Tracking sign-in runs independently of
+EWN and payment availability. Use the existing member email challenge and tracking migrations.
 
 Add `BLOOMCARE_SMTP_PASSWORD` in the Supabase Edge Function secrets for the
 existing Hostinger mailbox `noreply@medieco.my`. BloomCare sends as
@@ -56,7 +57,6 @@ Deployments that already use Resend can keep these settings instead by leaving
 | `BLOOMCARE_TRACKING_RESEND_API_KEY` | Resend API key with sending access |
 | `BLOOMCARE_TRACKING_FROM_EMAIL` | Sender on a verified Resend domain, for example `BloomCare <orders@medieco.my>` |
 
-Disable email link rewriting for this sender. The link is valid for 15 minutes
-and can be used once. A successful link opens a 30-minute session scoped to that
-order. After configuring delivery, verify one paid production order with an
-authorized receipt mailbox and check that a mismatched email receives no link.
+Previously issued tracking links still open a 30-minute session scoped to one order after a successful claim.
+Verify order access with an authorized receipt mailbox and check that a different verified account cannot
+view the order.

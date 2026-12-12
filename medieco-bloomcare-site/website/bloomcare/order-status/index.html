@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <title>Semak Tempahan · BloomCare</title>
   <link rel="icon" type="image/png" sizes="96x96" href="/bloomcare/assets/bloomcare-favicon.png">
-  <link rel="stylesheet" href="../checkout.css?v=tracking-links">
-  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=tracking-links"></script>
-  <script type="module" src="../tracker.js?v=bc-reference"></script>
+  <link rel="stylesheet" href="../checkout.css?v=order-account">
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=order-account"></script>
+  <script type="module" src="../tracker.js?v=order-account"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
   <link rel="stylesheet" href="/bloomcare/footer.css">
@@ -31,14 +31,20 @@
     <div class="heading"><h1>Semak Tempahan</h1></div>
     <p id="checkout-alert" class="checkout-alert" role="status">Memuatkan tempahan…</p>
     <section class="panel tracking-access" id="tracking-access" aria-labelledby="tracking-access-title" hidden>
-      <h2 id="tracking-access-title" tabindex="-1">Dapatkan pautan semakan</h2>
-      <p id="tracking-access-description">Masukkan nombor tempahan dan e-mel pada resit BloomCare anda.</p>
+      <h2 id="tracking-access-title" tabindex="-1">Log masuk untuk lihat tempahan</h2>
+      <p id="tracking-access-description">Gunakan alamat e-mel yang anda gunakan semasa membuat tempahan BloomCare.</p>
       <form id="tracking-request-form" method="post">
-        <label for="tracking-reference-input">Nombor tempahan</label>
-        <input id="tracking-reference-input" type="text" placeholder="BC-100000" maxlength="36" pattern="(?:(?:[Bb][Cc]-)?[0-9]{6}|[Bb][Cc]-[A-Fa-f0-9]{16}|[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})" autocapitalize="characters" spellcheck="false" required>
         <label for="tracking-email-input">E-mel pada resit</label>
         <input id="tracking-email-input" type="email" autocomplete="email" maxlength="254" required>
-        <div class="actions"><button class="btn primary" type="submit" disabled>Hantar pautan semakan</button></div>
+        <div class="actions"><button class="btn primary" type="submit" disabled>Hantar kod</button></div>
+      </form>
+      <form id="tracking-code-form" method="post" hidden>
+        <label for="tracking-code-input">Kod pengesahan</label>
+        <input id="tracking-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" pattern="[0-9]{6}" maxlength="6" required>
+        <div class="actions">
+          <button class="btn primary" type="submit">Lihat tempahan</button>
+          <button class="textlink" id="tracking-change-email" type="button">Tukar e-mel</button>
+        </div>
       </form>
     </section>
     <section class="panel tracking-access" id="tracking-claim" aria-labelledby="tracking-claim-title" hidden>
@@ -72,6 +78,10 @@
         <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
       </section>
       <div class="actions" id="tracking-receipt-action" hidden><a class="textlink" id="tracking-receipt">Lihat resit</a></div>
+    </section>
+    <section class="panel tracking-access" id="tracking-empty" hidden>
+      <h2 tabindex="-1">Tiada tempahan berbayar</h2>
+      <p>Tempahan anda akan dipaparkan di sini selepas bayaran disahkan.</p>
     </section>
     <details class="tracking-orders" id="tracking-orders" hidden>
       <summary>Tempahan lain</summary>

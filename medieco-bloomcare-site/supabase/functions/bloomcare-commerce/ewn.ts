@@ -1,4 +1,5 @@
 import { createCookies } from './cookies.ts';
+import { createEmailCode, normalizeEmail } from './email-code.ts';
 import type { Mailer } from './mail.ts';
 import { createStore } from './store.ts';
 
@@ -12,21 +13,10 @@ const urls = {
 };
 
 type Environment = keyof typeof urls;
-type Challenge = { id: string; email: string };
 type Member = { id: string; name: string; email: string; phone: string; address: string; environment: Environment };
 
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const asHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-const normalizeEmail = (value: unknown) => typeof value === 'string' ? value.trim().toLowerCase() : '';
-
-const verificationCodeLength = 6;
-
-function verificationCode() {
-  const range = 10 ** verificationCodeLength;
-  const random = new Uint32Array(1);
-  do crypto.getRandomValues(random); while (random[0] >= Math.floor(2 ** 32 / range) * range);
-  return String(random[0] % range).padStart(verificationCodeLength, '0');
-}
 
 export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: {
   environment: Environment;
@@ -37,7 +27,6 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
 }) {
   const available = Object.hasOwn(urls, environment) && Boolean(key && serviceKey && mailer.available);
   let cookies: ReturnType<typeof createCookies> | undefined;
-  let proofKey: Promise<CryptoKey> | undefined;
 
   async function deriveKey(usage: string, algorithm: AesKeyGenParams | HmacKeyGenParams, operations: KeyUsage[]) {
     const secret = await crypto.subtle.importKey('raw', encoder.encode(serviceKey), 'HKDF', false, ['deriveKey']);
@@ -52,11 +41,8 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
     return cookies ??= createCookies(deriveKey('cookies', { name: 'AES-GCM', length: 256 }, ['encrypt', 'decrypt']));
   }
 
-  async function digest(...fields: string[]) {
-    proofKey ??= deriveKey('verification', { name: 'HMAC', hash: 'SHA-256' }, ['sign']);
-    const signature = await crypto.subtle.sign('HMAC', await proofKey, encoder.encode(JSON.stringify(fields)));
-    return asHex(new Uint8Array(signature));
-  }
+  const codes = createEmailCode(challengeCookie, cookieJar,
+    () => deriveKey('verification', { name: 'HMAC', hash: 'SHA-256' }, ['sign']));
 
   async function lookup(email: string): Promise<Member | 'not_registered' | 'member_ineligible'> {
     const response = await fetch(urls[environment], {
@@ -96,11 +82,9 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
     },
     clearSession: () => cookieJar().clear(sessionCookie),
     async start(store: ReturnType<typeof createStore>, value: unknown, verificationPage: URL) {
-      const email = normalizeEmail(value);
-      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'invalid_email';
-      const id = crypto.randomUUID();
-      const code = verificationCode();
-      if (!await store.issueMemberCode(id, await digest('email', email), await digest(id, code))) return 'try_later';
+      const challenge = await codes.issue(store, value);
+      if (typeof challenge === 'string') return challenge;
+      const { email, code, cookie } = challenge;
 
       const message = [
         'Kod pengesahan BloomCare / BloomCare verification code',
@@ -117,14 +101,12 @@ export function createEwn({ environment, key, serviceKey, siteOrigin, mailer }: 
       }
       message.push('Jika anda tidak meminta kod ini, abaikan e-mel ini. / If you did not request this code, you can ignore this email.');
       await mailer.send(email, 'BloomCare · Kod pengesahan / Verification code', message.join('\n\n'));
-      return { cookie: await cookieJar().issue(challengeCookie, { id, email }, 600) };
+      return { cookie };
     },
     async finish(store: ReturnType<typeof createStore>, request: Request, value: unknown) {
-      const code = text(value, verificationCodeLength + 1);
-      if (code.length !== verificationCodeLength || !/^\d+$/.test(code)) return 'invalid_code';
-      const challenge = await cookieJar().read<Challenge>(request, challengeCookie);
-      if (!challenge || !await store.claimMemberCode(challenge.id, await digest(challenge.id, code))) return 'invalid_code';
-      const member = await lookup(challenge.email);
+      const email = await codes.claim(store, request, value);
+      if (!email) return 'invalid_code';
+      const member = await lookup(email);
       if (typeof member === 'string') return member;
       return { cookie: await cookieJar().issue(sessionCookie, member, 1800) };
     },

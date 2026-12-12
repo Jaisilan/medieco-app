@@ -18,7 +18,6 @@ const mailer = createMailer({
   resendKey: env('BLOOMCARE_TRACKING_RESEND_API_KEY'),
   resendSender: env('BLOOMCARE_TRACKING_FROM_EMAIL'),
 });
-const tracking = createTracking({ siteOrigin: mediecoOrigin, storeUrl, serviceKey, mailer });
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const chipKey = env(mode === 'live' ? 'CHIP_LIVE_API_KEY' : 'CHIP_TEST_API_KEY');
 const chipBrand = env(mode === 'live' ? 'CHIP_LIVE_BRAND_ID' : 'CHIP_TEST_BRAND_ID');
@@ -28,9 +27,18 @@ const ewn = createEwn({
   key: env(lookupEnvironment === 'staging' ? 'BLOOMCARE_EWN_STAGING_PARTNER_KEY' : 'BLOOMCARE_EWN_PRODUCTION_PARTNER_KEY'),
   serviceKey, siteOrigin, mailer,
 });
+const tracking = createTracking({
+  siteOrigin: mediecoOrigin, storeUrl, serviceKey, mailer,
+  readMember: request => mode === 'test' ? Promise.resolve(null) : ewn.readSession(request),
+  clearMember: ewn.clearSession,
+});
 
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
-const json = (data: unknown, status = 200, extra: HeadersInit = {}) => Response.json(data, { status, headers: { ...headers, ...extra } });
+function json(data: unknown, status = 200, ...cookies: string[]) {
+  const responseHeaders = new Headers(headers);
+  for (const cookie of cookies) responseHeaders.append('Set-Cookie', cookie);
+  return Response.json(data, { status, headers: responseHeaders });
+}
 const fail = (code: string, status: number) => json({ error: code }, status);
 const redirect = (location: string | URL, cookie?: string) =>
   new Response(null, { status: 303, headers: { ...headers, Location: String(location), ...(cookie && { 'Set-Cookie': cookie }) } });
@@ -275,10 +283,10 @@ Deno.serve(async request => {
         const statuses = { invalid_email: 400, try_later: 429, invalid_code: 400, not_registered: 404, member_ineligible: 403 };
         return fail(result, statuses[result]);
       }
-      return json({ ok: true }, 200, { 'Set-Cookie': result.cookie });
+      return json({ ok: true }, 200, result.cookie);
     }
     if (route === 'logout' && request.method === 'POST') {
-      return json({ ok: true }, 200, { 'Set-Cookie': ewn.clearSession() });
+      return json({ ok: true }, 200, ewn.clearSession(), tracking.clearAccount());
     }
 
     const member = await ewn.readSession(request);
@@ -342,7 +350,10 @@ Deno.serve(async request => {
         else await task;
       }
       const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
-      return json({ ...payment, delivery, testMode: mode === 'test' });
+      const data = { ...payment, delivery, testMode: mode === 'test' };
+      return delivery && payment.state === 'paid'
+        ? json(data, 200, await tracking.rememberMember(member.id))
+        : json(data);
     }
     if (route === 'change-method' && request.method === 'POST') {
       if (order.payment_state !== 'open' || !order.chip_purchase_id) return json(describe(order));
