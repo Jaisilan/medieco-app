@@ -8,8 +8,8 @@
   <title>Semak Tempahan · BloomCare</title>
   <link rel="icon" type="image/png" sizes="96x96" href="/bloomcare/assets/bloomcare-favicon.png">
   <link rel="stylesheet" href="../checkout.css?v=order-account">
-  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=order-account"></script>
-  <script type="module" src="../tracker.js?v=order-account"></script>
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=verified-receipt-v1"></script>
+  <script type="module" src="../tracker.js?v=verified-receipt-v1"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
   <link rel="stylesheet" href="/bloomcare/footer.css">
@@ -34,6 +34,8 @@
       <h2 id="tracking-access-title" tabindex="-1">Log masuk untuk lihat tempahan</h2>
       <p id="tracking-access-description">Gunakan alamat e-mel yang anda gunakan semasa membuat tempahan BloomCare.</p>
       <form id="tracking-request-form" method="post">
+        <label for="tracking-reference-input">Nombor tempahan (pilihan)</label>
+        <input id="tracking-reference-input" type="text" placeholder="BC-100000" maxlength="36" autocapitalize="characters" spellcheck="false">
         <label for="tracking-email-input">E-mel pada resit</label>
         <input id="tracking-email-input" type="email" autocomplete="email" maxlength="254" required>
         <div class="actions"><button class="btn primary" type="submit" disabled>Hantar kod</button></div>
@@ -77,7 +79,15 @@
         <p id="monthly-tracking-summary" data-no-translate></p>
         <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
       </section>
-      <div class="actions" id="tracking-receipt-action" hidden><a class="textlink" id="tracking-receipt">Lihat resit</a></div>
+      <details class="panel tracking-access" id="tracking-receipt-action" hidden>
+        <summary class="textlink">Lihat resit</summary>
+        <p>BloomCare by Luxuriant Solutions</p>
+        <dl>
+          <dt>Nombor tempahan</dt><dd id="tracking-receipt-reference"></dd>
+          <dt>Tarikh bayaran</dt><dd><time id="tracking-receipt-date"></time></dd>
+          <dt>Jumlah dibayar</dt><dd id="tracking-receipt-total"></dd>
+        </dl>
+      </details>
     </section>
     <section class="panel tracking-access" id="tracking-empty" hidden>
       <h2 tabindex="-1">Tiada tempahan berbayar</h2>

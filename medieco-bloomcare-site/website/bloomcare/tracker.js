@@ -43,6 +43,37 @@ const codeForm = el('tracking-code-form');
 const codeInput = el('tracking-code-input');
 const codeButton = codeForm.querySelector('button[type="submit"]');
 const emailInput = el('tracking-email-input');
+const referenceInput = el('tracking-reference-input');
+const receiptPanel = el('tracking-receipt-action');
+const printedReference = /^(?:BC-)?\d{6}$/i;
+const referenceParam = query.get('ref') ?? '';
+if (printedReference.test(referenceParam)) referenceInput.value = referenceParam;
+
+function syncRequestLabel() {
+  requestButton.textContent = referenceInput.value.trim() ? 'Hantar pautan semakan' : 'Hantar kod';
+}
+
+function renderReceipt(receipt) {
+  const time = el('tracking-receipt-date');
+  receiptPanel.open = false;
+  const valid = Boolean(receipt && Number.isSafeInteger(receipt.amountSen)
+    && receipt.amountSen > 0 && !Number.isNaN(Date.parse(receipt.paidAt)));
+  receiptPanel.hidden = !valid;
+  el('tracking-receipt-reference').textContent = valid ? receipt.reference : '';
+  time.textContent = '';
+  el('tracking-receipt-total').textContent = valid
+    ? new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(receipt.amountSen / 100) : '';
+  if (valid) {
+    time.dataset.date = receipt.paidAt;
+    time.dateTime = receipt.paidAt;
+    localizeDates();
+  } else {
+    delete time.dataset.date;
+    time.removeAttribute('datetime');
+  }
+}
+referenceInput.addEventListener('input', syncRequestLabel);
+syncRequestLabel();
 const description = el('tracking-access-description');
 const emailDescription = 'Gunakan alamat e-mel yang anda gunakan semasa membuat tempahan BloomCare.';
 const emptyPanel = el('tracking-empty');
@@ -213,8 +244,7 @@ function showOrder(order) {
   el('tracking-title').textContent = order.name;
   el('tracking-ref').textContent = order.orderNumber || order.delivery?.order_number || publicReference(order.id);
   showTimeline(order);
-  el('tracking-receipt-action').hidden = !order.canViewReceipt;
-  if (order.canViewReceipt) el('tracking-receipt').href = path('payment', { order: order.id });
+  renderReceipt(order.receipt);
   orderPanel.hidden = false;
   signOut.hidden = false;
   emptyPanel.hidden = true;
@@ -227,6 +257,7 @@ function showOrder(order) {
 function showEmpty() {
   currentOrder = undefined;
   orderPanel.hidden = true;
+  renderReceipt(null);
   emptyPanel.hidden = false;
   accessPanel.hidden = true;
   claimPanel.hidden = true;
@@ -251,6 +282,7 @@ async function showRequest(message = '') {
   showOtherOrders([]);
   accessPanel.hidden = false;
   changeEmail();
+  renderReceipt(null);
   notice(message);
   try {
     const { available } = await api('tracking-config');
@@ -266,14 +298,22 @@ requestForm.addEventListener('submit', async event => {
   requestButton.disabled = true;
   notice();
   try {
-    await api('tracking-request', { body: { email: emailInput.value } });
+    const reference = referenceInput.value.trim().toUpperCase();
+    const body = { email: emailInput.value };
+    if (reference) body.reference = reference;
+    await api('tracking-request', { body });
+    if (reference) {
+      notice('Jika butiran sepadan, pautan semakan akan dihantar ke e-mel pada resit. Semak juga folder spam.');
+      return;
+    }
     description.textContent = 'Masukkan kod 6 digit yang dihantar ke e-mel anda.';
     requestForm.hidden = true;
     codeForm.hidden = false;
     codeInput.focus();
   } catch (error) {
     notice(error.message === 'try_later' ? 'Sila tunggu sebelum meminta kod baharu.'
-      : error.message === 'invalid_email' ? 'Semak alamat e-mel anda.' : signInUnavailable);
+      : error.message === 'invalid_email' ? 'Semak alamat e-mel anda.'
+      : error.message === 'invalid_tracking_details' ? 'Semak nombor tempahan dan alamat e-mel anda.' : signInUnavailable);
   } finally {
     requestButton.disabled = false;
   }
@@ -349,6 +389,10 @@ async function render(focus = false) {
     if (focus) el('tracking-title').focus();
   } catch (error) {
     if (error.message === 'no_paid_orders') {
+      if (isOrder(requestedOrder)) {
+        await showRequest('Tempahan ini tidak tersedia dengan e-mel tersebut.');
+        return;
+      }
       showEmpty();
       if (focus) emptyPanel.querySelector('h2').focus();
       return;

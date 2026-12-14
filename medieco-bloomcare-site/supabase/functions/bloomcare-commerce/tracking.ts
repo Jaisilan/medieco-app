@@ -113,7 +113,8 @@ export function createTracking({
           ].join('\n\n'));
           return json({ accepted: true }, 202, challenge.cookie);
         }
-        const input = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+        const entered = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+        const input = /^\d{6}$/.test(entered) ? 'BC-' + entered : entered;
         const address = normalizeEmail(email);
         if ((!/^(?:(?:BC-)?\d{6}|BC-[A-F0-9]{16})$/.test(input) && !orderIdPattern.test(input))
             || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
@@ -158,7 +159,9 @@ export function createTracking({
         return fail('tracking_session_required', 401);
       }
       const requestedOrder = new URL(request.url).searchParams.get('order');
-      const checkout = orders.find(order => order.id === requestedOrder) ?? orders[0];
+      const checkout = requestedOrder
+        ? orders.find(order => order.id === requestedOrder)
+        : orders[0];
       if (!checkout) return fail('no_paid_orders', 404);
       const delivery = await store.delivery(checkout.id);
       if (!delivery) return fail('tracking_unavailable', 503);
@@ -166,7 +169,13 @@ export function createTracking({
         id: order.id, name: order.plan_name, orderNumber: order.order_number, paidAt: order.paid_at,
       });
       const data = { ...summary(checkout), delivery, orders: orders.map(summary),
-        canViewReceipt: Boolean(member && !(session && 'checkoutId' in session)) };
+        canViewReceipt: Boolean(member && !(session && 'checkoutId' in session)),
+        ...(checkout.payment_state === 'paid' && checkout.paid_at && checkout.order_number
+          && Number.isSafeInteger(checkout.amount_sen) && checkout.amount_sen > 0
+          ? { receipt: {
+            reference: checkout.order_number, paidAt: checkout.paid_at, amountSen: checkout.amount_sen,
+          } }
+          : {}), };
       return member && !session ? json(data, 200, await rememberAccount({ memberId: member.id })) : json(data);
     } catch (error) {
       if (error instanceof SyntaxError) return fail('invalid_tracking_details', 400);
