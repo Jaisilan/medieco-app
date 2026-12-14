@@ -1,6 +1,11 @@
 import nodemailer from 'npm:nodemailer@10.6.3';
+import { Buffer } from 'node:buffer';
 
-type MailOptions = { replyTo: string; messageId: string };
+type MailOptions = {
+  replyTo: string;
+  messageId: string;
+  pdf?: { filename: string; bytes: Uint8Array };
+};
 
 export type Mailer = {
   available: boolean;
@@ -33,12 +38,14 @@ export function createMailer({ smtpPassword, resendKey, resendSender }: {
       available: true,
       async send(email, subject, text, options) {
         if (!singleAddress.test(email)) throw new Error('Invalid recipient address');
+        const { pdf, ...metadata } = options ?? {};
         const delivery = await transport.sendMail({
           from: { name: 'BloomCare', address },
           to: { name: '', address: email },
           subject,
           text,
-          ...options,
+          ...metadata,
+          ...(pdf && { attachments: [{ filename: pdf.filename, content: Buffer.from(pdf.bytes), contentType: 'application/pdf' }] }),
         });
         if (!delivery.accepted.length) throw new Error('BloomCare email delivery failed');
       },
@@ -48,6 +55,7 @@ export function createMailer({ smtpPassword, resendKey, resendSender }: {
   return {
     available: Boolean(resendKey && resendSender),
     async send(email, subject, text, options) {
+      const pdf = options?.pdf;
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         redirect: 'error',
@@ -55,7 +63,10 @@ export function createMailer({ smtpPassword, resendKey, resendSender }: {
           Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json',
           ...(options && { 'Idempotency-Key': options.messageId }),
         },
-        body: JSON.stringify({ from: resendSender, to: [email], subject, text, reply_to: options?.replyTo }),
+        body: JSON.stringify({
+          from: resendSender, to: [email], subject, text, reply_to: options?.replyTo,
+          ...(pdf && { attachments: [{ filename: pdf.filename, content: Buffer.from(pdf.bytes).toString('base64') }] }),
+        }),
         signal: AbortSignal.timeout(8000),
       });
       await response.body?.cancel();

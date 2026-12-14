@@ -2,6 +2,7 @@ import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../.
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createMailer } from './mail.ts';
+import { createReceiptPdf, receiptSupport } from './receipt-pdf.ts';
 import { createStore } from './store.ts';
 import { createTracking } from './tracking.ts';
 
@@ -143,8 +144,7 @@ async function sendReceipt(store: Store, order: Order) {
   }, claim);
   if (!claimed) return;
 
-  const phone = '0124005875';
-  const email = 'bloomcare.cs@gmail.com';
+  const { phone, email } = receiptSupport;
   const trackingPage = new URL('/bloomcare/order-status/', mediecoOrigin);
   trackingPage.searchParams.set('order', order.id);
   trackingPage.searchParams.set('ref', order.order_number);
@@ -153,6 +153,13 @@ async function sendReceipt(store: Store, order: Order) {
   }).format(new Date(order.paid_at));
   const match = { receipt_claimed_at: `eq.${claim.receipt_claimed_at}`, receipt_sent_at: 'is.null' };
   try {
+    const pdf = await createReceiptPdf({
+      reference: order.order_number,
+      plan: order.plan_name,
+      amountSen: order.amount_sen,
+      quantity: order.quantity,
+      paidDate: date,
+    });
     await mailer.send(order.email, `BloomCare · Resit / Receipt #${order.order_number}`, [
       'Bayaran anda disahkan. / Your payment is confirmed.',
       'BloomCare by Luxuriant Solutions',
@@ -161,9 +168,10 @@ async function sendReceipt(store: Store, order: Order) {
       `Jumlah dibayar / Amount paid: RM${(order.amount_sen / 100).toFixed(2)}`,
       `Tarikh bayaran / Payment date (Malaysia): ${date}`,
       'Satu bayaran untuk 12 bulan penghantaran. / One payment covers 12 months of deliveries.',
+      'Resit PDF dilampirkan. / Your PDF receipt is attached.',
       `Semak tempahan / Check order: ${trackingPage.href}`,
       `Khidmat pelanggan / Customer support: ${email} · ${phone}`,
-    ].join('\n\n'), { replyTo: email, messageId: `<bloomcare-receipt-${order.id}@medieco.my>` });
+    ].join('\n\n'), { replyTo: email, messageId: `<bloomcare-receipt-${order.id}@medieco.my>`, pdf });
   } catch (error) {
     await store.update(order.id, match, { receipt_claimed_at: null });
     throw error;
