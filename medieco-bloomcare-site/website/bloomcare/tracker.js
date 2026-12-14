@@ -45,6 +45,12 @@ const codeButton = codeForm.querySelector('button[type="submit"]');
 const emailInput = el('tracking-email-input');
 const referenceInput = el('tracking-reference-input');
 const receiptPanel = el('tracking-receipt-action');
+const receiptToggle = el('tracking-receipt-toggle');
+const receiptBody = el('tracking-receipt-body');
+receiptToggle.addEventListener('click', () => {
+  receiptBody.hidden = !receiptBody.hidden;
+  receiptToggle.setAttribute('aria-expanded', String(!receiptBody.hidden));
+});
 const printedReference = /^(?:BC-)?\d{6}$/i;
 const referenceParam = query.get('ref') ?? '';
 if (printedReference.test(referenceParam)) referenceInput.value = referenceParam;
@@ -55,7 +61,8 @@ function syncRequestLabel() {
 
 function renderReceipt(receipt) {
   const time = el('tracking-receipt-date');
-  receiptPanel.open = false;
+  receiptBody.hidden = true;
+  receiptToggle.setAttribute('aria-expanded', 'false');
   const valid = Boolean(receipt && Number.isSafeInteger(receipt.amountSen)
     && receipt.amountSen > 0 && !Number.isNaN(Date.parse(receipt.paidAt)));
   receiptPanel.hidden = !valid;

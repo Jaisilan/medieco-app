@@ -79,15 +79,17 @@
         <p id="monthly-tracking-summary" data-no-translate></p>
         <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
       </section>
-      <details class="panel tracking-access" id="tracking-receipt-action" hidden>
-        <summary class="textlink">Lihat resit</summary>
+      <div class="panel tracking-access" id="tracking-receipt-action" hidden>
+        <button type="button" class="textlink" id="tracking-receipt-toggle" aria-expanded="false" aria-controls="tracking-receipt-body">Lihat resit</button>
+        <div id="tracking-receipt-body" hidden>
         <p>BloomCare by Luxuriant Solutions</p>
         <dl>
           <dt>Nombor tempahan</dt><dd id="tracking-receipt-reference"></dd>
           <dt>Tarikh bayaran</dt><dd><time id="tracking-receipt-date"></time></dd>
           <dt>Jumlah dibayar</dt><dd id="tracking-receipt-total"></dd>
         </dl>
-      </details>
+        </div>
+      </div>
     </section>
     <section class="panel tracking-access" id="tracking-empty" hidden>
       <h2 tabindex="-1">Tiada tempahan berbayar</h2>
