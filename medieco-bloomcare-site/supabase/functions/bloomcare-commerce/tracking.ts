@@ -1,6 +1,7 @@
 import { createCookies } from './cookies.ts';
 import { createEmailCode, normalizeEmail } from './email-code.ts';
 import type { Mailer } from './mail.ts';
+import { createReceiptPdf, receiptPaymentDate } from './receipt-pdf.ts';
 import { createStore } from './store.ts';
 
 const encoder = new TextEncoder();
@@ -113,7 +114,8 @@ export function createTracking({
           ].join('\n\n'));
           return json({ accepted: true }, 202, challenge.cookie);
         }
-        const input = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+        const entered = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+        const input = /^\d{6}$/.test(entered) ? 'BC-' + entered : entered;
         const address = normalizeEmail(email);
         if ((!/^(?:(?:BC-)?\d{6}|BC-[A-F0-9]{16})$/.test(input) && !orderIdPattern.test(input))
             || address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
@@ -141,6 +143,8 @@ export function createTracking({
       }
       if (route === 'tracking-logout') return json({ ok: true }, 200, clearAccount(), clearMember(), cookieJar().clear(codeCookie));
 
+      const query = new URL(request.url).searchParams;
+      const downloadReceipt = query.get('format') === 'pdf';
       const session = await cookieJar().read<TrackingSession>(request, cookieName);
       const member = await readMember(request);
       let orders;
@@ -157,16 +161,45 @@ export function createTracking({
       } else {
         return fail('tracking_session_required', 401);
       }
-      const requestedOrder = new URL(request.url).searchParams.get('order');
-      const checkout = orders.find(order => order.id === requestedOrder) ?? orders[0];
+      const requestedOrder = query.get('order');
+      const requestedReference = downloadReceipt ? query.get('ref')?.trim().toUpperCase() : undefined;
+      const checkout = requestedOrder
+        ? orders.find(order => order.id === requestedOrder)
+        : requestedReference
+          ? orders.find(order => (order.order_number || 'BC-' + order.id.replaceAll('-', '').slice(0, 16).toUpperCase())
+            === requestedReference)
+          : orders[0];
       if (!checkout) return fail('no_paid_orders', 404);
       const delivery = await store.delivery(checkout.id);
       if (!delivery) return fail('tracking_unavailable', 503);
+      const reference = checkout.order_number || delivery.order_number;
+      const receipt = checkout.payment_state === 'paid' && checkout.paid_at
+        && typeof reference === 'string' && /^(?:(?:BC-)?\d{6}|BC-[A-F0-9]{16})$/.test(reference)
+        && Number.isSafeInteger(checkout.amount_sen) && checkout.amount_sen > 0
+        ? { reference, paidAt: checkout.paid_at, amountSen: checkout.amount_sen } : null;
+      if (downloadReceipt) {
+        if (!receipt) return fail('receipt_unavailable', 404);
+        const pdf = await createReceiptPdf({
+          reference: receipt.reference,
+          plan: checkout.plan_name,
+          amountSen: receipt.amountSen,
+          quantity: checkout.quantity,
+          paidDate: receiptPaymentDate(receipt.paidAt),
+        });
+        return new Response(new Uint8Array(pdf.bytes), { headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="${pdf.filename}"`,
+          'Cache-Control': 'private, no-store',
+          'Referrer-Policy': 'no-referrer',
+          'X-Content-Type-Options': 'nosniff',
+        } });
+      }
       const summary = (order: typeof checkout) => ({
         id: order.id, name: order.plan_name, orderNumber: order.order_number, paidAt: order.paid_at,
       });
       const data = { ...summary(checkout), delivery, orders: orders.map(summary),
-        canViewReceipt: Boolean(member && !(session && 'checkoutId' in session)) };
+        canViewReceipt: Boolean(member && !(session && 'checkoutId' in session)),
+        ...(receipt && { receipt }) };
       return member && !session ? json(data, 200, await rememberAccount({ memberId: member.id })) : json(data);
     } catch (error) {
       if (error instanceof SyntaxError) return fail('invalid_tracking_details', 400);

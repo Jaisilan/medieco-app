@@ -1,6 +1,13 @@
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 
 export const receiptSupport = { email: 'bloomcare.cs@gmail.com', phone: '0124005875' };
+const malaysiaDate = new Intl.DateTimeFormat('en-MY', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
+});
+
+export function receiptPaymentDate(paidAt: string) {
+  return malaysiaDate.format(new Date(paidAt));
+}
 
 export async function createReceiptPdf(receipt: {
   reference: string;

@@ -99,7 +99,7 @@ curl_setopt_array($request, [
         if (count($parts) === 2) {
             [$name, $value] = $parts;
             $name = strtolower($name);
-            if (in_array($name, ['content-type', 'location', 'set-cookie'], true)) {
+            if (in_array($name, ['content-type', 'content-disposition', 'location', 'set-cookie'], true)) {
                 $responseHeaders[] = [$name, ltrim($value)];
             }
         }

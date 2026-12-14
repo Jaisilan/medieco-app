@@ -1,4 +1,4 @@
-import english from './translations.js?v=order-account';
+import english from './translations.js?v=receipt-download';
 
 const languageKey = 'bloomcare-language';
 const supported = ['ms', 'en'];

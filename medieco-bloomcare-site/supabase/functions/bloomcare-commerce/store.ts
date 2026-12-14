@@ -125,7 +125,7 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
         select: 'order_number,order_status,bloomcare_fulfilment_stage,bloomcare_fulfilment_times,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',
       };
       const [orders, shipments] = await Promise.all([
-        request<Array<Record<string, string | Record<string, string> | null>>>('orders', filters),
+        request<Array<{ order_number: string } & Record<string, string | Record<string, string> | null>>>('orders', filters),
         request<Shipment[]>('bloomcare_shipments', {
           order_id: `eq.${id}`,
           select: 'month_number,dispatch_date,status,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',

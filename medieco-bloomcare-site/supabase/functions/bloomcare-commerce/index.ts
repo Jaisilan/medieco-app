@@ -2,7 +2,7 @@ import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../.
 import { plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createMailer } from './mail.ts';
-import { createReceiptPdf, receiptSupport } from './receipt-pdf.ts';
+import { createReceiptPdf, receiptPaymentDate, receiptSupport } from './receipt-pdf.ts';
 import { createStore } from './store.ts';
 import { createTracking } from './tracking.ts';
 
@@ -148,9 +148,7 @@ async function sendReceipt(store: Store, order: Order) {
   const trackingPage = new URL('/bloomcare/order-status/', mediecoOrigin);
   trackingPage.searchParams.set('order', order.id);
   trackingPage.searchParams.set('ref', order.order_number);
-  const date = new Intl.DateTimeFormat('en-MY', {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
-  }).format(new Date(order.paid_at));
+  const date = receiptPaymentDate(order.paid_at);
   const match = { receipt_claimed_at: `eq.${claim.receipt_claimed_at}`, receipt_sent_at: 'is.null' };
   try {
     const pdf = await createReceiptPdf({
