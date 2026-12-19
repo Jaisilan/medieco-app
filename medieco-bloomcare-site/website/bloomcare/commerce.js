@@ -13,8 +13,8 @@ export function loginPath(next, params = {}) {
   return path('api/login', { next, ...params });
 }
 
-export async function api(route, { order, plan, body } = {}) {
-  const params = { ...(order && { order }), ...(plan && { plan }) };
+export async function api(route, { order, plan, body, query } = {}) {
+  const params = { ...query, ...(order && { order }), ...(plan && { plan }) };
   const response = await fetch(path(`api/${route}`, params), {
     ...(body !== undefined && {
       method: 'POST',

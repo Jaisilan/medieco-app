@@ -1,5 +1,5 @@
 import { createChipClient, isChipPaymentMethod, paidChipStatuses } from '../../../server/bloomcare/chip.mjs';
-import { plans } from '../../../website/bloomcare/catalog.js';
+import { boxSelection, plans } from '../../../website/bloomcare/catalog.js';
 import { createEwn } from './ewn.ts';
 import { createMailer } from './mail.ts';
 import { createReceiptPdf, receiptPaymentDate, receiptSupport } from './receipt-pdf.ts';
@@ -46,6 +46,10 @@ const redirect = (location: string | URL, cookie?: string) =>
 
 function planId(value: unknown): value is keyof typeof plans {
   return typeof value === 'string' && Object.hasOwn(plans, value);
+}
+
+function newPlan(value: unknown): value is 'self-annual' | 'self-split' {
+  return value === 'self-annual' || value === 'self-split';
 }
 
 function field(value: unknown, max: number) {
@@ -125,6 +129,10 @@ function describe(order: Order, state = order.payment_state, checkoutUrl?: strin
     name: order.plan_name,
     amount: order.amount_sen / 100,
     quantity: order.quantity,
+    boxDescription: order.box_description,
+    boxOption: order.box_option,
+    padBrands: order.pad_brands,
+    renewalFor: order.renewal_for,
     state,
     ...(checkoutUrl && { checkoutUrl }),
     ...(canChangeMethod && { canChangeMethod }),
@@ -157,6 +165,7 @@ async function sendReceipt(store: Store, order: Order) {
       amountSen: order.amount_sen,
       quantity: order.quantity,
       paidDate: date,
+      planId: order.plan,
     });
     await mailer.send(order.email, `BloomCare · Resit / Receipt #${order.order_number}`, [
       'Bayaran anda disahkan. / Your payment is confirmed.',
@@ -165,7 +174,11 @@ async function sendReceipt(store: Store, order: Order) {
       `Pakej / Plan: ${order.plan_name}`,
       `Jumlah dibayar / Amount paid: RM${(order.amount_sen / 100).toFixed(2)}`,
       `Tarikh bayaran / Payment date (Malaysia): ${date}`,
-      'Satu bayaran untuk 12 bulan penghantaran. / One payment covers 12 months of deliveries.',
+      order.plan === 'self-split'
+        ? 'Bayaran untuk bulan 1–6. Bayar pembaharuan RM168 sebelum penghujung bulan ke-5 melalui Semak Tempahan. / This payment covers months 1–6. Pay the RM168 renewal before the end of month 5 in Check Order.'
+        : order.plan === 'self-renewal'
+          ? 'Pembaharuan meliputi bulan 7–12. / This renewal covers months 7–12.'
+          : 'Satu bayaran untuk 12 bulan penghantaran. / One payment covers 12 months of deliveries.',
       'Resit PDF dilampirkan. / Your PDF receipt is attached.',
       `Semak tempahan / Check order: ${trackingPage.href}`,
       `Khidmat pelanggan / Customer support: ${email} · ${phone}`,
@@ -282,6 +295,12 @@ Deno.serve(async request => {
       }
       const plan = url.searchParams.get('plan');
       const verificationPage = memberReturnPage(plan, url.searchParams.get('order'), planId(plan) ? null : 'payment');
+      if (newPlan(plan) || plan === 'self-renewal') {
+        for (const key of ['box_option', 'brand', 'brand2', 'ref', 'renewal_for']) {
+          const value = field(url.searchParams.get(key), 60);
+          if (value) verificationPage.searchParams.set(key, value);
+        }
+      }
       const result = route === 'member-code'
         ? await ewn.start(store, body?.email, verificationPage)
         : await ewn.finish(store, request, body?.code);
@@ -314,26 +333,45 @@ Deno.serve(async request => {
     if (route === 'cart' && request.method === 'POST') {
       const body = await request.json();
       const { id, plan } = body;
+      if (plan === 'self-renewal') {
+        const parent = field(body.renewalFor, 36);
+        if (!uuid.test(parent) || body.termsAccepted !== true) return fail('invalid_cart', 400);
+        const renewal = await store.startRenewal(parent, member.id);
+        if (!renewal) return fail('renewal_unavailable', 409);
+        const order = await store.get(renewal, member.id);
+        if (!order) return fail('order_missing', 404);
+        const data = describe(order);
+        return mode === 'live' ? json(data, 200, await tracking.rememberMember(member.id)) : json(data);
+      }
       const name = field(body.name, 120);
       const phone = field(body.phone, 32);
       const address = field(body.address, 480);
-      const referrerName = field(body.referrerName, 120);
       if (typeof id !== 'string' || !uuid.test(id) || !planId(plan) || !name
           || !/^\+?[\d ().-]{7,32}$/.test(phone) || phone.replace(/\D/g, '').length < 7
           || address.length < 10 || body.termsAccepted !== true) {
         return fail('invalid_cart', 400);
       }
-      if (!referrerName) return fail('referrer_name_required', 400);
+      if (!newPlan(plan)) return fail('plan_retired', 409);
+      const code = field(body.referralCode, 60);
+      if (!/^[a-z0-9-]{2,60}$/i.test(code)) return fail('referral_code_required', 400);
+      const referralCode = await store.activeReferral(code);
+      if (!referralCode) return fail('invalid_referral_code', 400);
+      const box = boxSelection(body.boxOption, body.brand, body.secondBrand);
+      if (!box) return fail('invalid_box_selection', 400);
+      const selection = {
+        referral_code: referralCode, box_option: box.option, pad_brands: box.brands,
+        box_description: `Pilihan ${box.option} · ${box.label} · ${box.brandLabel}`,
+      };
       await store.insert({
         id, plan, plan_name: plans[plan].name,
         amount_sen: plans[plan].price * 100, quantity: plans[plan].count,
-        member_id: member.id, name, email: member.email, phone, address, referrer_name: referrerName,
+        member_id: member.id, name, email: member.email, phone, address, ...selection,
       });
       const order = await store.get(id, member.id);
       if (!order) return fail('order_missing', 404);
       if (order.plan !== plan) return fail('cart_changed', 409);
       await store.update(order.id, { payment_state: 'eq.draft' }, {
-        name, email: member.email, phone, address, referrer_name: referrerName,
+        name, email: member.email, phone, address, ...selection,
       });
       const data = describe(order);
       // Remember read-only order access before the browser leaves for payment.
@@ -357,7 +395,7 @@ Deno.serve(async request => {
         if (runtime) runtime.waitUntil(task);
         else await task;
       }
-      const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(id) : null;
+      const delivery = payment.state === 'paid' && mode === 'live' ? await store.delivery(order.renewal_for ?? id) : null;
       const data = { ...payment, delivery, testMode: mode === 'test' };
       return delivery && payment.state === 'paid'
         ? json(data, 200, await tracking.rememberMember(member.id))
@@ -376,7 +414,12 @@ Deno.serve(async request => {
       if (method !== undefined && !isChipPaymentMethod(method)) return fail('payment_method_required', 400);
       if (method === 'duitnow') return fail('method_unavailable', 409);
       if (!['open', 'draft'].includes(order.payment_state)) return json(describe(order));
-      if (order.payment_state === 'draft' && !order.referrer_name) return fail('referrer_name_required', 400);
+      if (order.payment_state === 'draft') {
+        if (!order.plan.startsWith('self-')) return fail('plan_retired', 409);
+        if (!order.referral_code || (!order.renewal_for && !await store.activeReferral(order.referral_code))) {
+          return fail('invalid_referral_code', 400);
+        }
+      }
       if (order.payment_state === 'open' && method === undefined) return json(await status(store, chip, order));
       const methods = await paymentOptions(chip, order.amount_sen);
       const requestedCodes = method === 'fpx' || method === 'card' ? methods[method] : undefined;
@@ -394,6 +437,7 @@ Deno.serve(async request => {
         }
       }
       if (reservation === 'sold_out') return fail('sold_out', 409);
+      if (reservation === 'renewal_due_date_passed') return fail('renewal_unavailable', 409);
       if (reservation === 'test_limit_reached' || reservation === 'receipt_limit_reached') return fail(reservation, 429);
       if (reservation !== 'reserved') {
         const current = await store.get(id, member.id) ?? order;

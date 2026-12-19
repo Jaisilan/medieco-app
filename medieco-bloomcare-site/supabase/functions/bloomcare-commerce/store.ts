@@ -9,6 +9,11 @@ type Order = {
   member_id: string;
   email: string;
   referrer_name: string | null;
+  referral_code: string | null;
+  renewal_for: string | null;
+  box_option: number | null;
+  pad_brands: string[] | null;
+  box_description: string | null;
   payment_state: string;
   chip_purchase_id: string | null;
   checkout_url: string | null;
@@ -29,7 +34,7 @@ type Shipment = {
   delivered_at: string | null;
 };
 
-const summaryColumns = 'id,order_number,plan,plan_name,amount_sen,quantity,payment_state,paid_at';
+const summaryColumns = 'id,order_number,plan,plan_name,amount_sen,quantity,payment_state,paid_at,renewal_for,box_description';
 
 export function createStore(origin: string, serviceKey: string, mode: string) {
   const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
@@ -80,6 +85,26 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
       return (await request<Order[]>('bloomcare_checkouts', { ...where(id), ...match },
         write('PATCH', data, 'return=representation')))[0];
     },
+    async activeReferral(code: string) {
+      const rows = await request<Array<{ referral_code: string }>>('affiliates', {
+        referral_code: `ilike.${code}`, status: 'eq.active', select: 'referral_code', limit: '2',
+      });
+      return rows.length === 1 ? rows[0].referral_code : null;
+    },
+    startRenewal(id: string, memberId: string) {
+      return request<string | null>('rpc/bloomcare_start_renewal', {}, write('POST', {
+        subscription_id: id, owner_id: memberId, checkout_mode: mode,
+      }));
+    },
+    renewalDeadline(paidAt: string) {
+      return request<string>('rpc/bloomcare_renewal_deadline', {}, write('POST', { initial_payment: paidAt }));
+    },
+    async paidRenewal(id: string) {
+      return (await request<Order[]>('bloomcare_checkouts', {
+        renewal_for: `eq.${id}`, mode: `eq.${mode}`, payment_state: 'eq.paid',
+        select: summaryColumns, limit: '1',
+      }))[0];
+    },
     reserve(id: string) {
       return request<string>('rpc/bloomcare_reserve_payment', {}, write('POST', {
         checkout_id: id,
@@ -125,7 +150,7 @@ export function createStore(origin: string, serviceKey: string, mode: string) {
         select: 'order_number,order_status,bloomcare_fulfilment_stage,bloomcare_fulfilment_times,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',
       };
       const [orders, shipments] = await Promise.all([
-        request<Array<{ order_number: string } & Record<string, string | Record<string, string> | null>>>('orders', filters),
+        request<Array<{ order_number: string; order_status: string } & Record<string, string | Record<string, string> | null>>>('orders', filters),
         request<Shipment[]>('bloomcare_shipments', {
           order_id: `eq.${id}`,
           select: 'month_number,dispatch_date,status,courier_name,tracking_number,tracking_url,shipped_at,delivered_at',

@@ -170,7 +170,7 @@ export function createTracking({
             === requestedReference)
           : orders[0];
       if (!checkout) return fail('no_paid_orders', 404);
-      const delivery = await store.delivery(checkout.id);
+      const delivery = await store.delivery(checkout.renewal_for ?? checkout.id);
       if (!delivery) return fail('tracking_unavailable', 503);
       const reference = checkout.order_number || delivery.order_number;
       const receipt = checkout.payment_state === 'paid' && checkout.paid_at
@@ -185,6 +185,7 @@ export function createTracking({
           amountSen: receipt.amountSen,
           quantity: checkout.quantity,
           paidDate: receiptPaymentDate(receipt.paidAt),
+          planId: checkout.plan,
         });
         return new Response(new Uint8Array(pdf.bytes), { headers: {
           'Content-Type': 'application/pdf',
@@ -197,7 +198,16 @@ export function createTracking({
       const summary = (order: typeof checkout) => ({
         id: order.id, name: order.plan_name, orderNumber: order.order_number, paidAt: order.paid_at,
       });
-      const data = { ...summary(checkout), delivery, orders: orders.map(summary),
+      let renewal;
+      if (checkout.plan === 'self-split' && checkout.paid_at) {
+        const [dueDate, paid] = await Promise.all([
+          store.renewalDeadline(checkout.paid_at), store.paidRenewal(checkout.id),
+        ]);
+        const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
+        renewal = { dueDate, paid: Boolean(paid), orderId: paid?.id,
+          available: !paid && today < dueDate && delivery.order_status !== 'cancelled' };
+      }
+      const data = { ...summary(checkout), delivery, renewal, orders: orders.map(summary),
         canViewReceipt: Boolean(member && !(session && 'checkoutId' in session)),
         ...(receipt && { receipt }) };
       return member && !session ? json(data, 200, await rememberAccount({ memberId: member.id })) : json(data);

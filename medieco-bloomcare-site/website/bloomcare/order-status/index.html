@@ -8,8 +8,8 @@
   <title>Semak Tempahan · BloomCare</title>
   <link rel="icon" type="image/png" sizes="96x96" href="/bloomcare/assets/bloomcare-favicon.png">
   <link rel="stylesheet" href="../checkout.css?v=order-account">
-  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=receipt-download"></script>
-  <script type="module" src="../tracker.js?v=receipt-download"></script>
+  <link rel="stylesheet" href="../locale.css"><script type="module" src="../locale.js?v=self-package"></script>
+  <script type="module" src="../tracker.js?v=self-package"></script>
   <link rel="stylesheet" href="../cursor.css">
   <script src="../cursor.js" defer></script>
   <link rel="stylesheet" href="/bloomcare/footer.css">
@@ -79,6 +79,12 @@
         <p id="monthly-tracking-summary" data-no-translate></p>
         <ol class="monthly-shipment-list" id="monthly-shipment-list" data-no-translate></ol>
       </section>
+      <div class="panel tracking-access" id="tracking-renewal" hidden>
+        <h3>Pembaharuan BloomCare</h3>
+        <p id="tracking-renewal-note"></p>
+        <p id="tracking-renewal-date" hidden><span>Bayar sebelum</span> <time id="tracking-renewal-deadline"></time></p>
+        <a class="btn primary" id="tracking-renewal-pay" hidden>Bayar Pembaharuan RM168</a>
+      </div>
       <div class="panel tracking-access" id="tracking-receipt-action" hidden>
         <button type="button" class="textlink" id="tracking-receipt-toggle" aria-expanded="false" aria-controls="tracking-receipt-body">Lihat resit</button>
         <div id="tracking-receipt-body" hidden>

@@ -256,12 +256,31 @@ function showOtherOrders(orders) {
   el('tracking-orders').hidden = orders.length === 0;
 }
 
+function showRenewal(order) {
+  const renewal = order.renewal;
+  el('tracking-renewal').hidden = !renewal;
+  if (!renewal) return;
+  const action = el('tracking-renewal-pay');
+  action.hidden = !renewal.available;
+  if (renewal.available) action.href = path('cart', { plan: 'self-renewal', renewal_for: order.id });
+  else action.removeAttribute('href');
+  el('tracking-renewal-note').textContent = renewal.paid ? 'Pembaharuan disahkan untuk bulan 7–12.'
+    : renewal.available ? 'Bayar RM168 untuk meneruskan penghantaran bagi bulan 7–12.'
+      : 'Pembaharuan tidak tersedia. Hubungi khidmat pelanggan BloomCare.';
+  el('tracking-renewal-date').hidden = !renewal.available;
+  const deadline = el('tracking-renewal-deadline');
+  deadline.dateTime = renewal.dueDate;
+  deadline.dataset.date = renewal.dueDate + 'T00:00:00+08:00';
+  localizeDates();
+}
+
 function showOrder(order) {
   currentOrder = order;
   el('tracking-title').textContent = order.name;
   el('tracking-ref').textContent = order.orderNumber || order.delivery?.order_number || publicReference(order.id);
   showTimeline(order);
   renderReceipt(order.receipt, order.id);
+  showRenewal(order);
   orderPanel.hidden = false;
   signOut.hidden = false;
   emptyPanel.hidden = true;

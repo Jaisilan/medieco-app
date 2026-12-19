@@ -15,6 +15,7 @@ export async function createReceiptPdf(receipt: {
   amountSen: number;
   quantity: number;
   paidDate: string;
+  planId?: string;
 }) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`BloomCare Payment Receipt ${receipt.reference}`);
@@ -62,7 +63,10 @@ export async function createReceiptPdf(receipt: {
   rightText('Harga / Unit price', unitPriceColumn, 566, 10, true);
   rightText('Amaun / Amount', right - 12, 566, 10, true);
   text(receipt.plan, margin + 12, 531, 12, true);
-  text('Bekalan 12 bulan / 12-month subscription', margin + 12, 513, 10, false, muted);
+  const coverage = receipt.planId === 'self-split' ? 'Bulan 1–6 / Months 1–6'
+    : receipt.planId === 'self-renewal' ? 'Bulan 7–12 / Months 7–12'
+      : 'Bekalan 12 bulan / 12-month subscription';
+  text(coverage, margin + 12, 513, 10, false, muted);
   rightText(String(receipt.quantity), quantityColumn, 531, 11);
   rightText(money(receipt.amountSen / receipt.quantity), unitPriceColumn, 531, 11);
   rightText(money(receipt.amountSen), right - 12, 531, 11, true);
@@ -70,7 +74,9 @@ export async function createReceiptPdf(receipt: {
 
   text('Jumlah dibayar / Total paid', margin + 12, 460, 14, true);
   rightText(money(receipt.amountSen), right - 12, 460, 19, true);
-  text('Bayaran penuh diterima / Paid in full', margin + 12, 439, 10, true, rose);
+  text(receipt.planId === 'self-split' ? 'Bayaran pertama diterima / Initial payment received'
+    : receipt.planId === 'self-renewal' ? 'Pembaharuan diterima / Renewal paid'
+      : 'Bayaran penuh diterima / Paid in full', margin + 12, 439, 10, true, rose);
 
   rule(151);
   text('Khidmat pelanggan / Customer support', margin, 127, 10, true);

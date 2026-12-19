@@ -300,5 +300,21 @@ export default {
   "Anda boleh cuba bayar lagi untuk tempahan yang sama.": "You can retry payment for the same order.",
   "Sambung Bayaran": "Resume Payment",
   "Belum menjadi ahli Warisan?": "Not a Warisan member yet?",
-  "Daftar Sekarang": "Register Now"
+  "Daftar Sekarang": "Register Now",
+  "Kod rujukan": "Referral code",
+  "Masukkan kod rujukan yang sah untuk meneruskan.": "Enter a valid referral code to continue.",
+  "Pakej Diri Sendiri · 12 bulan": "Self Package · 12 months",
+  "Pakej Diri Sendiri · Bulan 1–6": "Self Package · Months 1–6",
+  "Pakej Diri Sendiri · Bulan 7–12": "Self Package · Months 7–12",
+  "12 penghantaran bulanan": "12 monthly deliveries",
+  "Penghantaran bulan 1–6": "Deliveries for months 1–6",
+  "Penghantaran bulan 7–12": "Deliveries for months 7–12",
+  "Bayar RM168 sebelum penghujung bulan ke-5 untuk bulan 7–12. Jumlah 12 bulan ialah RM408.": "Pay RM168 before the end of month 5 for months 7–12. The 12-month total is RM408.",
+  "Pembaharuan BloomCare": "BloomCare renewal",
+  "Bayar RM168 untuk meneruskan penghantaran bagi bulan 7–12.": "Pay RM168 to continue deliveries for months 7–12.",
+  "Bayar sebelum": "Pay before",
+  "Bayar Pembaharuan RM168": "Pay RM168 Renewal",
+  "Pembaharuan disahkan untuk bulan 7–12.": "Renewal confirmed for months 7–12.",
+  "Pembaharuan tidak tersedia. Hubungi khidmat pelanggan BloomCare.": "Renewal is unavailable. Contact BloomCare customer service.",
+  "Bayaran belum dapat dimulakan. Sila cuba lagi.": "Payment could not be started. Please try again."
 };

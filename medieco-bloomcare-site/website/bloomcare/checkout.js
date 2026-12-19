@@ -1,4 +1,4 @@
-import { money, plans, totals } from './catalog.js';
+import { boxSelection, money, plans, totals } from './catalog.js';
 import { api, el, isOrder, isPlan, path, publicReference, setupLogout } from './commerce.js';
 
 const stage = el('stage');
@@ -6,7 +6,13 @@ const result = el('payment-result');
 const params = new URLSearchParams(window.location.search);
 const planId = params.get('plan');
 const orderId = params.get('order');
-const draftKey = (plan) => `bloomcare-cart:${plan}`;
+const renewalFor = params.get('renewal_for');
+const box = boxSelection(params.get('box_option'), params.get('brand'), params.get('brand2'));
+const cartQuery = Object.fromEntries(
+  ['plan', 'box_option', 'brand', 'brand2', 'ref', 'renewal_for']
+    .filter(key => params.has(key)).map(key => [key, params.get(key)]),
+);
+const draftKey = (plan) => `bloomcare-cart:${plan}:${box?.option ?? ''}:${box?.brands.join(',') ?? ''}`;
 const paymentMethods = {
   fpx: 'FPX',
   card: 'Kad debit atau kredit',
@@ -18,9 +24,17 @@ function showPanel(heading, content) {
 
 function showSummary(plan, order) {
   const { claim } = totals(plan);
+  const revised = Boolean(plan.months);
   const amount = order?.amount ?? plan.price;
   el('plan-name').textContent = order?.name ?? plan.name;
-  el('plan-description').textContent = `${order?.quantity ?? plan.count} pakej · 12 bulan penjagaan`;
+  el('plan-description').textContent = revised
+    ? (plan === plans['self-renewal'] ? 'Penghantaran bulan 7–12' : plan.months === 6 ? 'Penghantaran bulan 1–6' : '12 penghantaran bulanan')
+    : `${order?.quantity ?? plan.count} pakej · 12 bulan penjagaan`;
+  el('plan-selection').textContent = order?.boxDescription || (box ? `Pilihan ${box.option} · ${box.label} · ${box.brandLabel}` : '');
+  el('plan-selection').hidden = !el('plan-selection').textContent;
+  for (const id of ['plan-claim', 'plan-net']) el(id).closest('div').hidden = revised;
+  el('claim-note').hidden = revised;
+  el('renewal-note').hidden = plan !== plans['self-split'];
   el('plan-price').textContent = money(amount);
   el('plan-claim').textContent = money(claim);
   el('plan-net').textContent = money(amount - claim);
@@ -71,7 +85,7 @@ async function loadPaymentMethods(plan) {
     retry.hidden = anyAvailable;
     status.textContent = anyAvailable ? '' : 'Tiada kaedah bayaran tersedia buat masa ini.';
   } catch (error) {
-    if (error.status === 401) requireLogin('cart', { plan });
+    if (error.status === 401) requireLogin('cart', cartQuery);
     else {
       status.textContent = 'Kaedah bayaran belum dapat disemak. Sila cuba lagi.';
       retry.hidden = false;
@@ -80,7 +94,8 @@ async function loadPaymentMethods(plan) {
 }
 
 async function cart() {
-  if (!isPlan(planId)) {
+  if (planId === 'self-renewal' && isOrder(renewalFor)) return renewalCart();
+  if (!['self-annual', 'self-split'].includes(planId) || !box) {
     window.location.replace(path() + '#pelan');
     return;
   }
@@ -98,8 +113,8 @@ async function cart() {
       <label for="delivery-address">Alamat penghantaran</label>
       <textarea id="delivery-address" name="address" rows="3" autocomplete="street-address" maxlength="480" minlength="10" required aria-describedby="address-hint"></textarea>
       <p id="address-hint">Sertakan poskod, bandar dan negeri. Perubahan hanya untuk tempahan ini.</p>
-      <label for="referrer-name">Nama perujuk</label>
-      <input id="referrer-name" name="referrerName" type="text" maxlength="120" required>
+      <label for="referral-code">Kod rujukan</label>
+      <input id="referral-code" name="referralCode" type="text" maxlength="60" autocapitalize="characters" spellcheck="false" required>
       <p>Pasukan BloomCare akan menghubungi anda untuk mengesahkan saiz dan kandungan kotak.</p>
       <fieldset class="payment-methods">
         <legend>Kaedah bayaran</legend>
@@ -116,6 +131,7 @@ async function cart() {
     </form>
   `);
   const form = el('delivery-form');
+  form.elements.referralCode.value = params.get('ref') ?? '';
   form.elements.name.value = member.name;
   form.elements.phone.value = member.phone;
   form.elements.address.value = member.address;
@@ -135,10 +151,10 @@ async function cart() {
     event.preventDefault();
     const submit = el('checkout-submit');
     if (submit.disabled) return;
-    const referrerName = form.elements.referrerName.value.trim();
-    if (!referrerName) {
-      alert('Masukkan nama perujuk untuk meneruskan.');
-      form.elements.referrerName.focus();
+    const referralCode = form.elements.referralCode.value.trim();
+    if (!referralCode) {
+      alert('Masukkan kod rujukan yang sah untuk meneruskan.');
+      form.elements.referralCode.focus();
       return;
     }
     submit.disabled = true;
@@ -146,7 +162,8 @@ async function cart() {
     try {
       const details = {
         plan: planId, name: form.elements.name.value, phone: form.elements.phone.value,
-        address: form.elements.address.value, referrerName, termsAccepted: form.elements.terms.checked,
+        address: form.elements.address.value, referralCode, termsAccepted: form.elements.terms.checked,
+        boxOption: box.option, brand: box.brands[0], secondBrand: box.brands[1],
       };
       let order = await api('cart', { body: { id, ...details } });
       try {
@@ -161,9 +178,9 @@ async function cart() {
       } catch (error) {
         if (error.message === 'method_unavailable') {
           await loadPaymentMethods(planId);
-        } else if (error.message === 'referrer_name_required') {
-          alert('Masukkan nama perujuk untuk meneruskan.');
-          form.elements.referrerName.focus();
+        } else if (['invalid_referral_code', 'referral_code_required'].includes(error.message)) {
+          alert('Masukkan kod rujukan yang sah untuk meneruskan.');
+          form.elements.referralCode.focus();
           submit.disabled = false;
         } else if (error.message === 'sold_out') {
           alert('Had pakej telah dicapai');
@@ -177,14 +194,50 @@ async function cart() {
         }
       }
     } catch (error) {
-      if (error.status === 401) requireLogin('cart', { plan: planId });
-      else if (error.message === 'referrer_name_required') {
-        alert('Masukkan nama perujuk untuk meneruskan.');
-        form.elements.referrerName.focus();
+      if (error.status === 401) requireLogin('cart', cartQuery);
+      else if (['invalid_referral_code', 'referral_code_required'].includes(error.message)) {
+        alert('Masukkan kod rujukan yang sah untuk meneruskan.');
+        form.elements.referralCode.focus();
       }
       else alert(error.status === 400
         ? 'Semak nama, nombor telefon dan alamat penghantaran anda.'
         : 'Butiran tempahan belum dapat disimpan. Sila cuba lagi.');
+      submit.disabled = false;
+    }
+  });
+}
+
+async function renewalCart() {
+  await api('session');
+  setupLogout(el('sign-out'));
+  showSummary(plans['self-renewal']);
+  showPanel('Pembaharuan BloomCare', `
+    <p>Bayar RM168 untuk meneruskan penghantaran bagi bulan 7–12.</p>
+    <form id="renewal-form">
+      <label class="terms-choice">
+        <input name="terms" type="checkbox" required>
+        <span><span>Saya bersetuju dengan</span> <a href="../terms/" target="_blank" rel="noopener">Terma dan Syarat</a>.</span>
+      </label>
+      <div class="actions"><button class="btn primary" type="submit">Teruskan ke Bayaran</button></div>
+    </form>
+  `);
+  const form = el('renewal-form');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submit = form.querySelector('button');
+    submit.disabled = true;
+    alert('');
+    try {
+      const order = await api('cart', { body: {
+        plan: 'self-renewal', renewalFor, termsAccepted: form.elements.terms.checked,
+      } });
+      const payment = order.state === 'paid' ? order : await requestPayment(order.id);
+      window.location.assign(payment.checkoutUrl ?? path('payment', { order: order.id }));
+    } catch (error) {
+      if (error.status === 401) requireLogin('cart', cartQuery);
+      else alert(error.message === 'renewal_unavailable'
+        ? 'Pembaharuan tidak tersedia. Hubungi khidmat pelanggan BloomCare.'
+        : 'Bayaran belum dapat dimulakan. Sila cuba lagi.');
       submit.disabled = false;
     }
   });
@@ -262,6 +315,15 @@ function showReceipt(order) {
   el('print-receipt').addEventListener('click', () => window.print());
 }
 
+function cartForOrder(order) {
+  if (order.renewalFor) return path('cart', { plan: order.plan, renewal_for: order.renewalFor });
+  if (!order.boxOption || !order.padBrands?.length) return path() + '#pelan';
+  return path('cart', {
+    plan: order.plan, box_option: order.boxOption, brand: order.padBrands[0],
+    ...(order.padBrands[1] && { brand2: order.padBrands[1] }),
+  });
+}
+
 async function showPayment(order, returned = false) {
   const status = order.state;
   if (status === 'paid') {
@@ -277,7 +339,7 @@ async function showPayment(order, returned = false) {
       <p>Buka troli untuk memulakan bayaran baharu.</p>
       <div class="actions"><a class="btn primary" id="new-cart">Kembali ke troli</a></div>
     `);
-    el('new-cart').href = path('cart', { plan: order.plan });
+    el('new-cart').href = cartForOrder(order);
     if (returned) paymentResult(order, false);
     return;
   }
@@ -287,7 +349,7 @@ async function showPayment(order, returned = false) {
       <p>Pilih kaedah bayaran di troli untuk meneruskan.</p>
       <div class="actions"><a class="btn primary" id="edit-cart">Kembali ke troli</a></div>
     `);
-    el('edit-cart').href = path('cart', { plan: order.plan });
+    el('edit-cart').href = cartForOrder(order);
     return;
   }
 
@@ -315,7 +377,7 @@ async function showPayment(order, returned = false) {
       const next = await api('change-method', { body: { id: order.id } });
       if (next.state === 'closed') {
         forgetDraft(order);
-        window.location.assign(path('cart', { plan: order.plan }));
+        window.location.assign(cartForOrder(order));
       } else {
         await refreshPayment();
       }
@@ -351,7 +413,7 @@ async function initialize() {
     try {
       await cart();
     } catch (error) {
-      if (error.status === 401) requireLogin('cart', { plan: planId });
+      if (error.status === 401) requireLogin('cart', cartQuery);
       else showError(error);
     }
   } else if (!isOrder(orderId)) {

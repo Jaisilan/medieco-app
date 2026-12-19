@@ -10,6 +10,10 @@ const menu = el('menu');
 const menuButton = document.querySelector('.hamb');
 const params = new URLSearchParams(window.location.search);
 const resumePayment = params.get('view') === 'payment';
+const cartSelection = Object.fromEntries(
+  ['box_option', 'brand', 'brand2', 'ref', 'renewal_for']
+    .filter(key => params.has(key)).map(key => [key, params.get(key)]),
+);
 let selectedPlan;
 let trackingId;
 let restoreMenuFocus = false;
@@ -17,7 +21,7 @@ let checkoutAvailable;
 const unavailableMessage = 'Tempahan dalam talian belum dibuka. Sila semak semula nanti.';
 
 function destination() {
-  if (selectedPlan) return path('cart', { plan: selectedPlan });
+  if (selectedPlan) return path('cart', { plan: selectedPlan, ...cartSelection });
   if (resumePayment && isOrder(trackingId)) return path('payment', { order: trackingId });
   return path('order-status', isOrder(trackingId) ? { order: trackingId } : {});
 }
@@ -67,6 +71,7 @@ async function sendCode() {
   try {
     await api('member-code', {
       plan: selectedPlan,
+      query: cartSelection,
       order: resumePayment && isOrder(trackingId) ? trackingId : undefined,
       body: { email: emailInput.value },
     });
@@ -168,21 +173,21 @@ memberDialog.addEventListener('close', () => {
   restoreMenuFocus = false;
 });
 
-observeFloatingNav(document.querySelector('.nav'), document.querySelector('.topbar'));
-
-document.querySelector('a[href="#soalan-tajaan"]').addEventListener('click', () => {
-  el('soalan-tajaan').open = true;
-});
-
-menuButton.setAttribute('aria-controls', 'menu');
-menuButton.addEventListener('click', () => {
-  menuButton.setAttribute('aria-expanded', String(menu.classList.toggle('open')));
-});
-menu.addEventListener('click', (event) => {
-  if (!event.target.closest('a')) return;
-  menu.classList.remove('open');
-  menuButton.setAttribute('aria-expanded', 'false');
-});
+if (!el('brand-dialog')) {
+  observeFloatingNav(document.querySelector('.nav'), document.querySelector('.topbar'));
+  document.querySelector('a[href="#soalan-tajaan"]')?.addEventListener('click', () => {
+    el('soalan-tajaan').open = true;
+  });
+  menuButton.setAttribute('aria-controls', 'menu');
+  menuButton.addEventListener('click', () => {
+    menuButton.setAttribute('aria-expanded', String(menu.classList.toggle('open')));
+  });
+  menu.addEventListener('click', (event) => {
+    if (!event.target.closest('a')) return;
+    menu.classList.remove('open');
+    menuButton.setAttribute('aria-expanded', 'false');
+  });
+}
 
 function takeEmailedCode() {
   const code = new URLSearchParams(location.hash.slice(1)).get('verification-code');
