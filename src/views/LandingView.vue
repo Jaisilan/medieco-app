@@ -2,10 +2,10 @@
   <main class="entry-page">
     <div class="entry-shell">
         <img class="logo" src="/medieco-logo.png" alt="Medieco" />
-      <h1>Welcome to Medieco</h1>
+      <h1>{{ staffSignIn ? 'Medieco Admin' : 'Welcome to Medieco' }}</h1>
 
       <section class="entry-card">
-        <div class="tabs">
+        <div v-if="!staffSignIn" class="tabs">
           <button :class="{ active: mode === 'login' }" @click="mode = 'login'">
             Login
           </button>
@@ -53,16 +53,16 @@
         Forgot Password?
         </button>
 
-        <button class="skip-btn" @click="$router.push('/home')">
+        <button v-if="!staffSignIn" class="skip-btn" @click="$router.push('/home')">
           Skip & Explore App
         </button>
       </section>
 
-      <button class="affiliate-btn" @click="$router.push('/affiliate?from=landing')">
+      <button v-if="!staffSignIn" class="affiliate-btn" @click="$router.push('/affiliate?from=landing')">
         Earn with Medieco
       </button>
 
-      <p class="note">
+      <p v-if="!staffSignIn" class="note">
         Register to purchase Bloom Care products and track your orders.
       </p>
     </div>
@@ -77,6 +77,7 @@ import { showToast } from '../stores/toast'
 import { supabase } from '../lib/supabase'
 
 const router = useRouter()
+const props = defineProps({ staffSignIn: Boolean })
 
 const mode = ref('login')
 const fullName = ref('')
@@ -126,7 +127,7 @@ async function submitAuth() {
         message: 'Welcome back to Medieco.',
       })
 
-      router.replace('/home')
+      router.replace(props.staffSignIn ? '/admin' : '/home')
     } else {
       await signUp(
         email.value.trim(),

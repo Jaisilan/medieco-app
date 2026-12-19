@@ -44,12 +44,12 @@ const router = useRouter()
 const route = useRoute()
 
 const unreadCount = ref(0)
-const current = computed(() => route.path)
+const current = computed(() => route.path.replace(/^\/app(?=\/|$)/, '') || '/')
 
 let channel = null
 
 function go(path) {
-  if (route.path !== path) {
+  if (current.value !== path) {
     router.push(path)
   }
 }

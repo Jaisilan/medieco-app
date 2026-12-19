@@ -1,0 +1,34 @@
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #dce2e9;
+  border-radius: 9px;
+  background: #fff9;
+}
+.language-switch button {
+  min-width: 31px;
+  min-height: 28px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #102c51;
+  font: 700 11px/1 Arial, sans-serif;
+  cursor: pointer;
+}
+.language-switch button[aria-pressed="true"] {
+  background: #102c51;
+  color: #fff;
+}
+.language-switch button:focus-visible {
+  outline: 2px solid #b7484c;
+  outline-offset: 2px;
+}
+.nav .language-mobile { display: none; }
+@media (max-width: 1020px) {
+  .nav .language-desktop { display: none; }
+  .nav .language-mobile { display: inline-flex; }
+}

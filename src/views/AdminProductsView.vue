@@ -25,6 +25,23 @@
         </div>
       </div>
 
+      <section class="panel bloomcare-catalogue" aria-labelledby="bloomcare-packages-title">
+        <h2 id="bloomcare-packages-title">BloomCare packages</h2>
+        <p>Website checkout plans with monthly deliveries for 12 months.</p>
+        <ul class="plan-list">
+          <li v-for="(plan, key) in plans" :key="key">
+            <strong>{{ plan.englishName }}</strong>
+            <span>{{ plan.name }}</span>
+            <span>{{ packageDescriptions[key] }}</span>
+            <strong class="plan-price">{{ planPrice(plan.price) }}</strong>
+          </li>
+        </ul>
+        <h3>Standard contents per box</h3>
+        <ul class="package-contents">
+          <li v-for="item in boxContents" :key="item.name">{{ item.quantity }} × {{ item.name }}</li>
+        </ul>
+      </section>
+
       <section class="stats-grid">
         <div class="stat-card">
           <span>Total Products</span>
@@ -183,6 +200,13 @@ import { computed, onMounted, ref } from 'vue'
 import AdminLayout from '../components/AdminLayout.vue'
 import { supabase } from '../lib/supabase'
 import { showToast } from '../stores/toast'
+import { boxContents, money as planPrice, plans } from '../../medieco-bloomcare-site/website/bloomcare/catalog.js'
+
+const packageDescriptions = {
+  personal: '1 personal package',
+  sponsor: '1 personal package and 1 sponsored package',
+  referral: '1 personal package with the 2-referral offer',
+}
 
 const loading = ref(true)
 const importing = ref(false)
@@ -458,6 +482,14 @@ function marginClass(product) {
 </script>
 
 <style scoped>
+.bloomcare-catalogue { margin-bottom: 18px; }
+.bloomcare-catalogue h2, .bloomcare-catalogue h3 { margin: 0 0 8px; color: #182b45; }
+.bloomcare-catalogue p, .package-contents, .plan-list span { color: #536379; }
+.plan-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; list-style: none; margin: 16px 0; padding: 0; }
+.plan-list li { display: grid; align-content: start; gap: 5px; border: 1px solid #dee5ed; border-radius: 10px; padding: 12px; }
+.plan-list .plan-price { margin-top: 3px; color: #182b45; }
+.package-contents { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding-left: 18px; }
+
 .products-page {
   display: grid;
   gap: 22px;

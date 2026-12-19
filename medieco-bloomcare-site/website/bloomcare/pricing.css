@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("assets/dm-sans-latin-medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+.price-figure {
+  font-family: "DM Sans", Arial, Helvetica, sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
